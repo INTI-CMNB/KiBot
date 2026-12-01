@@ -588,8 +588,20 @@ class GS(object):
     @staticmethod
     def restore_bkp(fname, suffix: str = '-bak'):
         bkp = fname+suffix
-        if os.path.isfile(bkp):
-            os.replace(bkp, fname)
+        if not os.path.isfile(bkp):
+            return
+        if GS.keep_temporals and os.path.isfile(fname):
+            # Keep the modified file, it's about to be replaced by the backup
+            base, ext = os.path.splitext(fname)
+            n = 1
+            while True:
+                keep = f'{base}-modified-{n}{ext}'
+                if not os.path.exists(keep):
+                    break
+                n += 1
+            copy2(fname, keep)
+            logger.debug(f'Keeping a copy of the modified file as `{keep}`')
+        os.replace(bkp, fname)
 
     @staticmethod
     def zones():
