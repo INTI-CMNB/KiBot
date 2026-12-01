@@ -369,7 +369,7 @@ class AnyLayerOptions(VariantOptions):
 
         try:
             self.filter_pcb_components()
-            with self.kipy_job_with_modified_pcb():
+            with self.kipy_job_with_modified_pcb(new_api_instance=True):
                 self._run_export_job(destination, plot)
             self.unfilter_pcb_components()
 

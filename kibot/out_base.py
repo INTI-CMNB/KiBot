@@ -1492,17 +1492,28 @@ class VariantOptions(BaseOptions):
             s._replaced_images = None
 
     @contextmanager
-    def kipy_job_with_modified_pcb(self):
+    def kipy_job_with_modified_pcb(self, new_api_instance=False):
         # Current API only works on files on disk :-(
+        # See https://gitlab.com/kicad/code/kicad-python/-/work_items/136
         save_board = self.will_filter_pcb_components()
         if save_board:
+            logger.debug(f'Moving current PCB to {GS.pcb_file}-kicad-job')
             GS.make_bkp(GS.pcb_file, '-kicad-job')
         try:
             if save_board:
+                logger.debug('Saving modified PCB')
                 GS.board.save()
+                if new_api_instance:
+                    # Workaround for KiPy plotter issues where we not just need to save the PCB to disk but also use a new
+                    # instance. See https://gitlab.com/kicad/code/kicad-python/-/work_items/154
+                    logger.debug("Starting the API server again")
+                    GS.kp_pcb.close()
+                    GS.kp_start_for_pcb()
+                    GS.board = GS.kp_pcb.get_board()
             yield
         finally:
             if save_board:
+                logger.debug('Restoring the PCB')
                 GS.restore_bkp(GS.pcb_file, '-kicad-job')
 
 

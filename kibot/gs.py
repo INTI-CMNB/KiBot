@@ -16,7 +16,7 @@ from traceback import extract_stack, format_list, print_tb
 from typing import Optional, NoReturn, TYPE_CHECKING
 from .misc import (EXIT_BAD_ARGS, W_DATEFORMAT, W_UNKVAR, WRONG_INSTALL, CORRUPTED_PRO, hide_stderr, KICAD_VERSION_9_0_5,
                    MOD_EXCLUDE_FROM_POS_FILES, MOD_EXCLUDE_FROM_BOM, MOD_BOARD_ONLY, MOD_SMD, MOD_THROUGH_HOLE, MOD_VIRTUAL,
-                   MOD_ALLOW_MISSING_COURTYARD)
+                   MOD_ALLOW_MISSING_COURTYARD, KIPY_ERROR)
 from .log import get_logger
 
 logger = get_logger(__name__)
@@ -1978,6 +1978,13 @@ class GS(object):
     @staticmethod
     def add_layer_to_list_kp(ll, layer) -> None:
         ll.append(layer)
+
+    @staticmethod
+    def kp_start_for_pcb() -> None:
+        try:
+            GS.kp_pcb = GS.kp.KiCad(client_name=f"KiBot ({os.getpid()})", headless=True, file_path=GS.pcb_file)
+        except Exception as e:
+            GS.exit_with_error(f"Error starting KiCad API server: {e}", KIPY_ERROR)
 
     @staticmethod
     def set_version_pointers():

@@ -29,7 +29,7 @@ from .misc import (PLOT_ERROR, CORRUPTED_PCB, EXIT_BAD_ARGS, CORRUPTED_SCH, vers
                    W_WRONGCHAR, name2make, W_TIMEOUT, W_KIAUTO, W_VARSCH, NO_SCH_FILE, NO_PCB_FILE, W_VARPCB,
                    NO_YAML_MODULE, WRONG_ARGUMENTS, FAILED_EXECUTE, W_VALMISMATCH, hide_stderr, W_MAXDEPTH, DONT_STOP,
                    W_BADREF, try_decode_utf8, MISSING_FILES, KICAD_VERSION_9_0_1, W_NOUUIDMAP, W_SILLY,
-                   W_REPREF, KIPY_ERROR)
+                   W_REPREF)
 from .error import PlotError, KiPlotConfigurationError, config_error, KiPlotError
 from .config_reader import CfgYamlReader
 from .pre_base import BasePreFlight
@@ -247,10 +247,7 @@ def load_board_kp(pcb_file):
     # Check if we already have server running
     if GS.kp_pcb is None:
         # No API server running, run it
-        try:
-            GS.kp_pcb = kipy.KiCad(client_name=f"KiBot ({os.getpid()})", headless=True, file_path=pcb_file)
-        except Exception as e:
-            GS.exit_with_error(f"Error starting KiCad API server: {e}", KIPY_ERROR)
+        GS.kp_start_for_pcb()
         atexit.register(close_kipy_pcb)
     else:
         # Ask to load this PCB
