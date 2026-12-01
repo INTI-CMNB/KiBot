@@ -64,6 +64,10 @@ class OldModel:
         return self.m_Filename
 
 
+def kp_is_graphic_item(gi) -> bool:
+    return isinstance(gi, (GS.kp.board_types.BoardShape, GS.kp.board_types.BoardText, GS.kp.board_types.BoardTextBox))
+
+
 class BaseOutput(RegOutput):
     _extra_index_pairs = []
 
@@ -546,7 +550,7 @@ class VariantOptions(BaseOptions):
                                f" in {ref} ({pad_name})")
         p.SetLayerSet(pad_layers)
 
-    def move_graphics_to_rescue(self, m, f_layer, b_layer, old_f, old_b, rescue) -> bool:
+    def move_graphics_to_rescue_pn(self, m, f_layer, b_layer, old_f, old_b, rescue) -> bool:
         found = False
         for gi in m.GraphicalItems():
             l_gi = gi.GetLayer()
@@ -560,13 +564,67 @@ class VariantOptions(BaseOptions):
                 found = True
         return found
 
+    def _kp_queue_update(self, item) -> None:
+        if getattr(self, '_kp_dirty', None) is None:
+            self._kp_dirty = {}
+        self._kp_dirty[item.id.value] = item
+
+    def kp_flush_updates(self, board, msg="Remove paste/mask/glue from DNP") -> None:
+        dirty = getattr(self, '_kp_dirty', None)
+        if not dirty:
+            return
+        commit = board.begin_commit()
+        try:
+            board.update_items(list(dirty.values()))
+            board.push_commit(commit, msg)
+        except Exception:
+            board.drop_commit(commit)
+            raise
+        finally:
+            self._kp_dirty = {}
+
+    def remove_paste_and_glue_from_pad_kp(self, p, old_c_layers, fpaste, fmask, bmask, exclude, ref) -> None:
+        padstack = p.padstack
+        pad_layers = list(padstack.layers)
+        is_front = (fpaste in pad_layers) or (fmask in pad_layers)
+        # Undo info: a copy of the original layer list (kipy equivalent of FmtHex())
+        old_c_layers.append(list(pad_layers))
+        if getattr(self, '_kp_pad_undo', None) is None:
+            self._kp_pad_undo = {}
+        self._kp_pad_undo[p.id.value] = list(pad_layers)
+        new_layers = [la for la in pad_layers if la not in exclude]
+        if not new_layers:
+            # No layers at all. Ridiculous, but happens.
+            # At least add an F.Mask
+            new_layers.append(fmask if is_front else bmask)
+            pad_name = p.number
+            # Some footprints has solder paste "pads" they don't have a name
+            if pad_name or GS.global_always_warn_about_paste_pads:
+                logger.warning(f"{W_WRONGPASTE}Pad with solder paste, but no copper or solder mask aperture "
+                               f" in {ref} ({pad_name})")
+        padstack.layers = new_layers
+
+    def move_graphics_to_rescue_kp(self, m, f_layer, b_layer, old_f, old_b, rescue) -> bool:
+        found = False
+        for gi in m.definition.items:
+            # Same set as pcbnew's GraphicalItems(): shapes and text, no pads/fields
+            if not kp_is_graphic_item(gi):
+                continue
+            l_gi = gi.layer
+            if l_gi == f_layer:
+                old_f.append(gi)
+            elif l_gi == b_layer:
+                old_b.append(gi)
+            else:
+                continue
+            gi.layer = rescue
+            found = True
+        return found
+
     def remove_paste_and_glue(self, board, comps_hash):
         """ Remove from solder paste layers the filtered components. """
         if comps_hash is None or not (GS.global_remove_solder_paste_for_dnp or GS.global_remove_adhesive_for_dnp or
                                       GS.global_remove_solder_mask_for_dnp):
-            return
-        if GS.pn is None:
-            logger.error('remove_paste_and_glue not yet implemented')
             return
         logger.debug('Removing paste, mask and/or glue')
         exclude = GS.empty_list_of_layers()
@@ -586,10 +644,12 @@ class VariantOptions(BaseOptions):
             c = comps_hash.get(ref, None)
             if c and not c.fitted:
                 # Remove all pads from *.Paste
+                if GS.pn is None:
+                    self._kp_queue_update(m)
                 if GS.global_remove_solder_paste_for_dnp or GS.global_remove_solder_mask_for_dnp:
                     old_c_layers = []
                     for p in GS.fp_get_pads(m):
-                        self.remove_paste_and_glue_from_pad_pn(p, old_c_layers, GS.F_Paste, GS.F_Mask, GS.B_Mask, exclude, ref)
+                        self.remove_paste_and_glue_from_pad(p, old_c_layers, GS.F_Paste, GS.F_Mask, GS.B_Mask, exclude, ref)
                     old_layers.append(old_c_layers)
                     if len(old_c_layers):
                         logger.debugl(3, '- Removed paste/mask from '+ref)
@@ -600,6 +660,8 @@ class VariantOptions(BaseOptions):
                 if GS.global_remove_solder_mask_for_dnp:
                     if self.move_graphics_to_rescue(m, GS.F_Mask, GS.B_Mask, old_fmask, old_bmask, rescue):
                         logger.debugl(3, '- Removed mask from '+ref)
+        if GS.pn is None:
+            self.kp_flush_updates(board)
         # Store the data to undo the above actions
         self._old_layers = old_layers
         self._old_fadhes = old_fadhes
@@ -608,38 +670,76 @@ class VariantOptions(BaseOptions):
         self._old_bmask = old_bmask
         return exclude
 
-    def restore_paste_and_glue(self, board, comps_hash):
+    def restore_pad_layers_k5(self, p, res) -> None:
+        pad_layers = p.GetLayerSet()
+        pad_layers.ParseHex(res, len(res))
+        p.SetLayerSet(pad_layers)
+
+    def restore_pad_layers_k9(self, p, res) -> None:
+        pad_layers = p.GetLayerSet()
+        pad_layers.ParseHex(res)
+        p.SetLayerSet(pad_layers)
+
+    def restore_pad_layers_kp(self, p, res) -> None:
+        # res is the list of BoardLayer saved by remove_paste_and_glue_from_pad_kp
+        layers = self._kp_pad_undo.get(p.id.value, res)
+        p.padstack.layers = list(layers)
+
+    def restore_graphic_layer_pn(self, gi, layer) -> None:
+        gi.SetLayer(layer)
+
+    def restore_graphic_layer_kp(self, gi, layer) -> None:
+        # gi is stale; remember what to restore, applied by id on fresh footprints
+        if getattr(self, '_kp_gfx_restore', None) is None:
+            self._kp_gfx_restore = {}
+        self._kp_gfx_restore[gi.id.value] = layer
+
+    def kp_apply_graphics_restore(self) -> None:
+        pend = getattr(self, '_kp_gfx_restore', None)
+        if not pend:
+            return
+        for m in self._kp_dirty.values():      # the same footprint objects the pads were restored on
+            for gi in m.definition.items:
+                if not kp_is_graphic_item(gi):
+                    continue
+                layer = pend.get(gi.id.value)
+                if layer is not None:
+                    gi.layer = layer
+        self._kp_gfx_restore = {}
+
+    def restore_paste_and_glue(self, board, comps_hash) -> None:
         if comps_hash is None:
             return
-        if GS.pn is None:
-            logger.error('restore_paste_and_glue not yet implemented')
-            return
         logger.debug('Restoring paste, mask and/or glue')
-        if GS.global_remove_solder_paste_for_dnp or GS.global_remove_solder_mask_for_dnp:
+        if GS.global_remove_solder_paste_for_dnp or GS.global_remove_solder_mask_for_dnp or \
+           GS.global_remove_adhesive_for_dnp:
             for m in GS.get_modules_board(board):
                 ref = GS.fp_get_reference(m)
                 c = comps_hash.get(ref, None)
                 if c and not c.fitted:
-                    logger.debugl(3, '- Restoring paste/mask for '+ref)
-                    restore = self._old_layers.pop(0)
-                    for p in GS.fp_get_pads(m):
-                        pad_layers = p.GetLayerSet()
-                        res = restore.pop(0)
-                        if GS.ki9:
-                            pad_layers.ParseHex(res)
-                        else:
-                            pad_layers.ParseHex(res, len(res))
-                        p.SetLayerSet(pad_layers)
+                    if GS.pn is None:
+                        self._kp_queue_update(m)
+                    if GS.global_remove_solder_paste_for_dnp or GS.global_remove_solder_mask_for_dnp:
+                        logger.debugl(3, '- Restoring paste/mask for '+ref)
+                        restore = self._old_layers.pop(0)
+                        if restore:
+                            for p in GS.fp_get_pads(m):
+                                self.restore_pad_layers(p, restore.pop(0))
         if GS.global_remove_adhesive_for_dnp:
             for gi in self._old_fadhes:
-                gi.SetLayer(GS.F_Adhes)
+                self.restore_graphic_layer(gi, GS.F_Adhes)
             for gi in self._old_badhes:
-                gi.SetLayer(GS.B_Adhes)
+                self.restore_graphic_layer(gi, GS.B_Adhes)
         if GS.global_remove_solder_mask_for_dnp:
             for gi in self._old_fmask:
-                gi.SetLayer(GS.F_Mask)
+                self.restore_graphic_layer(gi, GS.F_Mask)
             for gi in self._old_bmask:
-                gi.SetLayer(GS.B_Mask)
+                self.restore_graphic_layer(gi, GS.B_Mask)
+        # kipy only: push everything in a single commit (no-op for pcbnew)
+        if GS.pn is None:
+            self.kp_apply_graphics_restore()
+            self.kp_flush_updates(board, "Restore paste/mask/glue for DNP")
+            self._kp_pad_undo = {}
 
     def remove_graphics_from_layer(self, board, comps_hash, layer_name: str):
         """ Remove from layer_name the excluded components. """
@@ -1538,3 +1638,18 @@ class PcbMargin(Optionable):
                     margin)
         margin = GS.from_mm(margin)
         return (margin, margin, margin, margin), margin
+
+
+if GS.pn:
+    VariantOptions.remove_paste_and_glue_from_pad = VariantOptions.remove_paste_and_glue_from_pad_pn
+    VariantOptions.move_graphics_to_rescue = VariantOptions.move_graphics_to_rescue_pn
+    VariantOptions.restore_pad_layers = (VariantOptions.restore_pad_layers_k9 if GS.ki9 else
+                                         VariantOptions.restore_pad_layers_k5)
+    VariantOptions.restore_graphic_layer = VariantOptions.restore_graphic_layer_pn
+elif GS.kp:
+    VariantOptions.remove_paste_and_glue_from_pad = VariantOptions.remove_paste_and_glue_from_pad_kp
+    VariantOptions.move_graphics_to_rescue = VariantOptions.move_graphics_to_rescue_kp
+    VariantOptions.restore_pad_layers = VariantOptions.restore_pad_layers_kp
+    VariantOptions.restore_graphic_layer = VariantOptions.restore_graphic_layer_kp
+else:
+    raise AssertionError("KiCad not initialized")
