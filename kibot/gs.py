@@ -1586,7 +1586,10 @@ class GS(object):
         # As a workaround we restore the project, there is no need to change it
         prj = GS.read_pro()
         logger.debugl(2, f"Saving PCB file to `{pcb_file}`")
-        board.Save(pcb_file)
+        if GS.pn:
+            board.Save(pcb_file)
+        else:
+            board.save_as(pcb_file, overwrite=True, include_project=False)
         GS.write_pro(prj)
 
     # Naive stop mechanism, abstracted in case we need something more complex
