@@ -337,12 +337,14 @@ class AnyLayerOptions(VariantOptions):
         common_layers = Layer.solve(common_layers)
 
         enabled_layers = []
+        enabled_layers_desc = []
         for la in layers:
             if not GS.is_layer_enabled(la.id):
                 logger.warning(W_NOLAYER+f'Layer "{la.description}" ({la.suffix}) isn\'t used')
                 continue
             enabled_layers.append(la.id)
-        logger.debug(f"List of selected and enabled layers: {enabled_layers}")
+            enabled_layers_desc.append(f"{la.description} ({la.suffix}/{la.id})")
+        logger.debug(f"List of selected and enabled layers: {enabled_layers_desc}")
 
         enabled_common_layers = []
         for la in common_layers:
