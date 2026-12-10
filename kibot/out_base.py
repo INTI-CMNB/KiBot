@@ -23,6 +23,7 @@ if not GS.kicad_version_n:
     # When running the regression tests we need it
     from kibot.__main__ import detect_kicad
     detect_kicad()
+from .pre_base import BasePreFlight
 from .registrable import RegOutput
 from .optionable import Optionable, BaseOptions
 from .fil_base import BaseFilter, apply_fitted_filter, reset_filters, apply_pre_transform, apply_exclude_filter
@@ -1595,7 +1596,7 @@ class VariantOptions(BaseOptions):
     def kipy_job_with_modified_pcb(self, new_api_instance=False):
         # Current API only works on files on disk :-(
         # See https://gitlab.com/kicad/code/kicad-python/-/work_items/136
-        save_board = self.will_filter_pcb_components()
+        save_board = self.will_filter_pcb_components() or BasePreFlight.get_option('check_zone_fills')
         if save_board:
             logger.debug(f'Moving current PCB to {GS.pcb_file}-kicad-job')
             GS.make_bkp(GS.pcb_file, '-kicad-job')
