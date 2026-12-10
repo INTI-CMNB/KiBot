@@ -160,9 +160,6 @@ jobs:
         ~/bin/coveralls report --debug --format python .coverage
 
   test_indep:
-    strategy:
-      fail-fast: false
-
     runs-on: ubuntu-latest
     # We use a modern container because the GUI needs a modern wxWidgets
     container: ghcr.io/inti-cmnb/kicad_auto_test:ki8
@@ -256,7 +253,7 @@ jobs:
 #       uses: actions/download-artifact@v8
 #       with:
 #         name: Test_Coverage_ki5_g2
-# 
+#
 #     - name: Download coverage k5 g3
 #       uses: actions/download-artifact@v8
 #       with:
@@ -309,4 +306,3 @@ jobs:
         COVERALLS_REPO_TOKEN: ${{ secrets.COVERALLS_REPO_TOKEN }}
       run: |
         curl -k https://coveralls.io/webhook?repo_token=$COVERALLS_REPO_TOKEN -d "payload[build_num]="$GITHUB_RUN_ID"&payload[status]=done"
-
