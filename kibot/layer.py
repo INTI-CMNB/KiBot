@@ -222,8 +222,7 @@ class Layer(Optionable):
     def _get_technical_kp():
         # All but copper and user
         return {GS.board.get_layer_name(id): id for id in GS.enabled_layers
-                if not GS.kp.util.board_layer.is_copper_layer(id) and
-                not GS.kp.util.board_layer.canonical_name(id).startswith('User.')}
+                if id in GS.kp.util.board_layer.TECHNICAL_LAYERS}
 
     @staticmethod
     def _get_user_pn_k6():
@@ -243,7 +242,7 @@ class Layer(Optionable):
     @staticmethod
     def _get_user_kp():
         return {GS.board.get_layer_name(id): id for id in GS.enabled_layers
-                if GS.kp.util.board_layer.canonical_name(id).startswith('User.')}
+                if id in GS.kp.util.board_layer.USER_LAYERS or id in GS.kp.util.board_layer.DRAWING_LAYERS}
 
     @staticmethod
     def _set_pcb_layers_pn():
