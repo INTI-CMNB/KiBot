@@ -21,6 +21,9 @@ def test_pdf(test_dir):
 
 
 def test_pdf_refill_1(test_dir):
+    """ The original file is wrongly filled, the fill touches some SMD pads.
+        Uses `check_zone_fills: true` to force a refill.
+        The result should fix the wrong fill. """
     prj = 'zone-refill'
     ctx = context.TestContext(test_dir, prj, 'pdf_zone-refill')
     ctx.run()
