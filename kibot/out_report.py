@@ -18,7 +18,6 @@ Dependencies:
 import math
 import os
 import re
-import pcbnew
 
 from .create_pdf import split_pdf
 from .gs import GS
@@ -712,7 +711,7 @@ class ReportOptions(VariantOptions):
         self.top_smd_exc = self.top_tht_exc = self.bot_smd_exc = self.bot_tht_exc = 0
         top_layer = board.GetLayerID('F.Cu')
         bottom_layer = board.GetLayerID('B.Cu')
-        npth_attrib = 3 if GS.ki5 else pcbnew.PAD_ATTRIB_NPTH
+        npth_attrib = 3 if GS.ki5 else GS.pn.PAD_ATTRIB_NPTH
         min_oar = GS.from_mm(0.1)
         pad_properties = []
         for m in modules:
@@ -970,22 +969,22 @@ class ReportOptions(VariantOptions):
         self.paste_pads_front_area = self.paste_pads_bottom_area = 0
         for m in modules:
             for pad in GS.fp_get_pads(m):
-                on_top = pad.IsOnLayer(pcbnew.F_Paste)
-                on_bottom = pad.IsOnLayer(pcbnew.B_Paste)
+                on_top = pad.IsOnLayer(GS.F_Paste)
+                on_bottom = pad.IsOnLayer(GS.B_Paste)
                 if not on_top and not on_bottom:
                     continue
                 shape = pad.GetShape()
                 size = pad.GetSize()
                 if GS.ki9:
-                    area = GS.to_mm(GS.to_mm(pad.GetEffectivePolygon(pcbnew.F_Cu if on_top else pcbnew.B_Cu).Area()))
+                    area = GS.to_mm(GS.to_mm(pad.GetEffectivePolygon(GS.F_Cu if on_top else GS.B_Cu).Area()))
                 elif GS.ki6:
                     area = GS.to_mm(GS.to_mm(pad.GetEffectivePolygon().Area()))
-                elif shape == pcbnew.PAD_SHAPE_CIRCLE:
+                elif shape == GS.pn.PAD_SHAPE_CIRCLE:
                     radius = GS.to_mm(size.x/2)
                     area = math.pi*radius*radius
-                elif shape == pcbnew.PAD_SHAPE_RECT:
+                elif shape == GS.pn.PAD_SHAPE_RECT:
                     area = GS.to_mm(size.x)*GS.to_mm(size.y)
-                elif shape == pcbnew.PAD_SHAPE_OVAL:
+                elif shape == GS.pn.PAD_SHAPE_OVAL:
                     if size.x > size.y:
                         dia_major = GS.to_mm(size.x)
                         dia_minor = GS.to_mm(size.y)
@@ -995,7 +994,7 @@ class ReportOptions(VariantOptions):
                     area = dia_major*dia_minor
                     # Adjust the area, here the dia_minor is the diameter for a circle
                     area -= (1-math.pi/4)*dia_minor*dia_minor
-                elif shape == pcbnew.PAD_SHAPE_TRAPEZOID:
+                elif shape == GS.pn.PAD_SHAPE_TRAPEZOID:
                     delta = pad.GetDelta()
                     if delta.x:
                         a = GS.to_mm(size.y-delta.y)
@@ -1006,7 +1005,7 @@ class ReportOptions(VariantOptions):
                         b = GS.to_mm(size.x+delta.x)
                         h = GS.to_mm(size.y)
                     area = a*b/2*h
-                elif shape == pcbnew.PAD_SHAPE_ROUNDRECT:
+                elif shape == GS.pn.PAD_SHAPE_ROUNDRECT:
                     area = GS.to_mm(size.x)*GS.to_mm(size.y)
                     # Adjust the corners area
                     radius = GS.to_mm(pad.GetRoundRectCornerRadius())
@@ -1015,7 +1014,7 @@ class ReportOptions(VariantOptions):
                     # - But we should compute a circle: PI*radius*radius
                     area -= (4-math.pi)*radius*radius
                 # Introduced in KiCad 6, so we can use GetEffectivePolygon
-                # elif shape == pcbnew.PAD_SHAPE_CHAMFERED_RECT:
+                # elif shape == GS.pn.PAD_SHAPE_CHAMFERED_RECT:
                 #     area = GS.to_mm(size.x)*GS.to_mm(size.y)
                 #     sz = pad.GetChamferRectRatio()*GS.to_mm(min(size.x, size.y))
                 #     corners = pad.GetChamferPositions()
@@ -1024,7 +1023,7 @@ class ReportOptions(VariantOptions):
                 #     n_corners += 1 if corners & 4 else 0
                 #     n_corners += 1 if corners & 8 else 0
                 #     area -= n_corners*sz*sz/2
-                elif shape == pcbnew.PAD_SHAPE_CUSTOM:
+                elif shape == GS.pn.PAD_SHAPE_CUSTOM:
                     poly = pad.GetCustomShapeAsPolygon()
                     area = GS.to_mm(GS.to_mm(poly.Area()))
                 else:
