@@ -2214,13 +2214,13 @@ class GS(object):
                 GS.copper_layer_to_ordinal = GS.copper_layer_to_ordinal_k9
                 GS.inner_layer_index = GS.inner_layer_index_k9
                 GS.create_eda_rect = GS.create_eda_rect_k9
-                GS.get_via_width = GS.get_via_width_k5
+                GS.get_via_width = GS.get_via_width_k9
             else:
                 GS.layer_is_inner = GS.layer_is_inner_k5
                 GS.ordinal_to_copper_layer = GS.ordinal_to_copper_layer_k5
                 GS.copper_layer_to_ordinal = GS.copper_layer_to_ordinal_k5
                 GS.inner_layer_index = GS.inner_layer_index_k5
-                GS.get_via_width = GS.get_via_width_k9
+                GS.get_via_width = GS.get_via_width_k5
             GS.is_layer_enabled = GS.is_layer_enabled_k5
             GS.get_modules = GS.get_modules_k6
             GS.get_modules_board = GS.get_modules_board_k6
