@@ -117,8 +117,8 @@ class Layer(Optionable):
         self._protel_extension = 'gbr'
         return
 
-    @classmethod
-    def solve(cls, values):
+    @staticmethod
+    def _initialize():
         board = GS.board
         if board:
             create_print_priority(board)
@@ -133,6 +133,10 @@ class Layer(Optionable):
             Layer._plot_layers = {}
             if board:
                 Layer._set_plot_layers()
+
+    @classmethod
+    def solve(cls, values):
+        cls._initialize()
         # Solve string
         if isinstance(values, str):
             values = [values]
@@ -192,6 +196,11 @@ class Layer(Optionable):
                 if GS.kp.util.board_layer.is_copper_layer(id)}
 
     @staticmethod
+    def get_copper():
+        Layer._initialize()
+        return Layer._get_copper()
+
+    @staticmethod
     def _get_inners_pn():
         return {GS.board.GetLayerName(id): id for id in GS.board.GetEnabledLayers().CuStack()
                 if id != GS.B_Cu and id != GS.F_Cu}
@@ -223,6 +232,11 @@ class Layer(Optionable):
         # All but copper and user
         return {GS.board.get_layer_name(id): id for id in GS.enabled_layers
                 if id in GS.kp.util.board_layer.TECHNICAL_LAYERS}
+
+    @staticmethod
+    def get_technical():
+        Layer._initialize()
+        return Layer._get_technical()
 
     @staticmethod
     def _get_user_pn_k6():

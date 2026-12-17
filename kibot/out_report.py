@@ -26,6 +26,7 @@ from .registrable import RegOutput
 from .out_base import VariantOptions
 from .error import KiPlotConfigurationError
 from .kiplot import config_output, run_command, get_output_targets, run_output
+from .layer import Layer
 from .dep_downloader import get_dep_data
 from .macros import macros, document, output_class  # noqa: F401
 from . import log
@@ -612,93 +613,102 @@ class ReportOptions(VariantOptions):
         elif oar_t == 0 and is_pth:
             logger.warning(W_WRONGOAR+"Plated pad without copper "+get_pad_info(pad))
 
+    def get_board_thickness(self, board) -> int:
+        if GS.pn:
+            return self._ds.GetBoardThickness()
+        # TODO: KiCad has a separated value, not currently available in the API (#157)
+        return sum((la.thickness for la in board.get_stackup().layers))
+
     def collect_data(self, board):
-        ds = board.GetDesignSettings()
         self.extra_pth_drill = GS.from_mm(GS.global_extra_pth_drill)
         ###########################################################
         # Board size
         ###########################################################
         # The value returned by ComputeBoundingBox(True) adds the drawing width!
-        bb = board.ComputeBoundingBox(True)
-        self.bb_w_d = bb.GetWidth()
-        self.bb_h_d = bb.GetHeight()
+        bb = GS.compute_pcb_boundary(board, False)
+        self.bb_w_d = bb[2] - bb[0]
+        self.bb_h_d = bb[3] - bb[1]
         self.measure_pcb(board)
+
+        self._ds = board.GetDesignSettings() if GS.pn else board.get_design_rules()
         ###########################################################
         # Board thickness
         ###########################################################
-        self.thickness = ds.GetBoardThickness()
+        self.thickness = self.get_board_thickness(board)
         ###########################################################
         # Number of layers
         ###########################################################
-        self.layers = ds.GetCopperLayerCount()
+        self.layers = len(Layer.get_copper())
         ###########################################################
         # Solder mask layers
         ###########################################################
-        fmask = board.IsLayerEnabled(board.GetLayerID('F.Mask'))
-        bmask = board.IsLayerEnabled(board.GetLayerID('B.Mask'))
+        technical = set(Layer.get_technical().values())
+        fmask = GS.F_Mask in technical
+        bmask = GS.B_Mask in technical
         self.solder_mask = to_top_bottom(fmask, bmask)
         ###########################################################
         # Silk screen
         ###########################################################
-        fsilk = board.IsLayerEnabled(board.GetLayerID('F.SilkS'))
-        bsilk = board.IsLayerEnabled(board.GetLayerID('B.SilkS'))
+        fsilk = GS.F_SilkS in technical
+        bsilk = GS.B_SilkS in technical
         self.silk_screen = to_top_bottom(fsilk, bsilk)
         ###########################################################
         # Clearance
         ###########################################################
-        self.clearance = ds.GetSmallestClearanceValue()
-        self.h2h = ds.m_HoleToHoleMin if not GS.ki5 else None
-        self.c2h = ds.m_HoleClearance if not GS.ki5 else None
-        self.c2e = ds.m_CopperEdgeClearance if not GS.ki5 else None
+        if GS.pn:
+            self.clearance = self._ds.GetSmallestClearanceValue()
+            self.h2h = self._ds.m_HoleToHoleMin if not GS.ki5 else None
+            self.c2h = self._ds.m_HoleClearance if not GS.ki5 else None
+            self.c2e = self._ds.m_CopperEdgeClearance if not GS.ki5 else None
+        else:
+            constraints = self._ds.rules.constraints
+            self.clearance = constraints.min_clearance
+            self.h2h = constraints.hole_to_hole_min
+            self.c2h = constraints.hole_clearance
+            self.c2e = constraints.copper_edge_clearance
         ###########################################################
         # Track width (min)
         ###########################################################
-        self.track_d = ds.m_TrackMinWidth
-        tracks = board.GetTracks()
+        self.track_d = self._ds.m_TrackMinWidth if GS.pn else constraints.min_track_width
         self.oar_vias = self.oar_vias_ec = self.track = INF
         self._vias = {}
         self._vias_ec = {}
         self._tracks_m = {}
         self._drills_real = {}
         self._drills_ec = {}
-        track_type = 'TRACK' if GS.ki5 else 'PCB_TRACK'
-        via_type = 'VIA' if GS.ki5 else 'PCB_VIA'
         self.thru_vias_count = self.blind_vias_count = self.buried_vias_count = self.micro_vias_count = self.vias_count = 0
-        for t in tracks:
-            tclass = t.GetClass()
-            if tclass == track_type:
-                w = t.GetWidth()
-                self.track = min(w, self.track)
-                self._tracks_m[w] = self._tracks_m.get(w, 0) + 1
-            elif tclass == via_type:
-                via = t.Cast()
-                via_id = (via.GetDrill(), get_via_width(via))
-                self._vias[via_id] = self._vias.get(via_id, 0) + 1
-                d = adjust_drill(via_id[0])
-                oar, oar_ec, d_ec = self.compute_oar(via_id[1], d)
-                via_id_ec = (d_ec, via_id[1])
-                self._vias_ec[via_id_ec] = self._vias.get(via_id_ec, 0) + 1
-                self.oar_vias = min(self.oar_vias, oar)
-                self.oar_vias_ec = min(self.oar_vias_ec, oar_ec)
-                self._drills_real[d] = self._drills_real.get(d, 0) + 1
-                self._drills_ec[d_ec] = self._drills_ec.get(d_ec, 0) + 1
-                self.vias_count += 1
-                via_t = via.GetViaType()
-                if via_t == GS.VIATYPE_THROUGH:
-                    self.thru_vias_count += 1
-                elif not GS.ki10 and via_t == GS.VIATYPE_BLIND_BURIED:
-                    self.blind_vias_count += 1
-                elif GS.ki10 and via_t == GS.VIATYPE_BLIND:
-                    self.blind_vias_count += 1
-                elif GS.ki10 and via_t == GS.VIATYPE_BURIED:
-                    self.buried_vias_count += 1
-                elif via_t == GS.VIATYPE_MICROVIA:
-                    self.micro_vias_count += 1
+        for t in GS.get_tracks(board):
+            w = GS.track_get_width(t)
+            self.track = min(w, self.track)
+            self._tracks_m[w] = self._tracks_m.get(w, 0) + 1
+        for via in GS.get_vias(board):
+            via_id = (GS.via_get_drill(via), get_via_width(via))
+            self._vias[via_id] = self._vias.get(via_id, 0) + 1
+            d = adjust_drill(via_id[0])
+            oar, oar_ec, d_ec = self.compute_oar(via_id[1], d)
+            via_id_ec = (d_ec, via_id[1])
+            self._vias_ec[via_id_ec] = self._vias.get(via_id_ec, 0) + 1
+            self.oar_vias = min(self.oar_vias, oar)
+            self.oar_vias_ec = min(self.oar_vias_ec, oar_ec)
+            self._drills_real[d] = self._drills_real.get(d, 0) + 1
+            self._drills_ec[d_ec] = self._drills_ec.get(d_ec, 0) + 1
+            self.vias_count += 1
+            via_t = GS.via_get_type(via)
+            if via_t == GS.VIATYPE_THROUGH:
+                self.thru_vias_count += 1
+            elif not GS.ki10 and via_t == GS.VIATYPE_BLIND_BURIED:
+                self.blind_vias_count += 1
+            elif GS.ki10 and via_t == GS.VIATYPE_BLIND:
+                self.blind_vias_count += 1
+            elif GS.ki10 and via_t == GS.VIATYPE_BURIED:
+                self.buried_vias_count += 1
+            elif via_t == GS.VIATYPE_MICROVIA:
+                self.micro_vias_count += 1
         self.track_min = min(self.track_d, self.track)
         ###########################################################
         # Drill (min)
         ###########################################################
-        modules = board.GetModules() if GS.ki5 else board.GetFootprints()
+        modules = GS.get_modules_board(board)
         self._drills = {}
         self._drills_oval = {}
         self.oar_pads = self.oar_pads_ec = self.pad_drill = self.pad_drill_real = self.pad_drill_real_ec = INF
@@ -709,15 +719,15 @@ class ReportOptions(VariantOptions):
         self.top_smd_dnp = self.top_tht_dnp = self.bot_smd_dnp = self.bot_tht_dnp = 0
         self.top_smd_dnc = self.top_tht_dnc = self.bot_smd_dnc = self.bot_tht_dnc = 0
         self.top_smd_exc = self.top_tht_exc = self.bot_smd_exc = self.bot_tht_exc = 0
-        top_layer = board.GetLayerID('F.Cu')
-        bottom_layer = board.GetLayerID('B.Cu')
-        npth_attrib = 3 if GS.ki5 else GS.pn.PAD_ATTRIB_NPTH
+        top_layer = GS.F_Cu
+        bottom_layer = GS.B_Cu
+        npth_attrib = GS.PT_NPTH
         min_oar = GS.from_mm(0.1)
         pad_properties = []
         for m in modules:
             ref = GS.fp_get_reference(m)
             comp = self._comps_hash.get(ref, None) if self._comps and self._comps_hash else None
-            layer = m.GetLayer()
+            layer = GS.fp_get_layer(m)
             if layer == top_layer:
                 if self.is_pure_smd(m):
                     self.top_smd += 1
@@ -768,13 +778,13 @@ class ReportOptions(VariantOptions):
                 p.net = GS.pad_get_net_name(pad)
                 p.name = ref+'.'+GS.pad_get_number(pad)
                 pad_properties.append(p)
-                dr = pad.GetDrillSize()
+                dr = GS.pad_get_drill_size(pad)
                 if not dr.x:
                     continue
                 self.pad_drill = min(dr.x, self.pad_drill)
                 self.pad_drill = min(dr.y, self.pad_drill)
                 # Compute the drill size to get it after plating
-                is_pth = pad.GetAttribute() != npth_attrib
+                is_pth = GS.pad_get_attribute(pad) != npth_attrib
                 if is_pth:
                     self.pad_drill_pth = min(dr.x, self.pad_drill_pth)
                     self.pad_drill_pth = min(dr.y, self.pad_drill_pth)
@@ -813,7 +823,7 @@ class ReportOptions(VariantOptions):
                         self.slot_npth = min(self.slot_npth, m[0])
                     # print('{} @ {}'.format(dr, pad.GetPosition()))
                     self._drills_real[d_r] = self._drills_real.get(d_r, 0) + 1
-                pad_sz = pad.GetSize()
+                pad_sz = GS.pad_get_size(pad, GS.F_Cu)
                 oar_x, oar_ec_x, dr_x_ec = self.compute_oar(pad_sz.x, dr_x_real)
                 oar_y, oar_ec_y, dr_y_ec = self.compute_oar(pad_sz.y, dr_y_real)
                 dr_ec = min(dr_x_ec, dr_y_ec)
@@ -826,12 +836,13 @@ class ReportOptions(VariantOptions):
         self._vias_m = sorted(self._vias.keys())
         self._vias_ec_m = sorted(self._vias_ec.keys())
         # Via Pad size
-        self.via_pad_d = ds.m_ViasMinSize
+        self.via_pad_d = self._ds.m_ViasMinSize if GS.pn else constraints.min_via_size
         self.via_pad = self._vias_m[0][1] if self._vias_m else INF
         self.via_pad_min = min(self.via_pad_d, self.via_pad)
         # Via Drill size
         self._vias_m = sorted(self._vias.keys())
-        self.via_drill_d = ds.m_ViasMinDrill if GS.ki5 else ds.m_MinThroughDrill
+        min_drill = self._ds.m_MinThroughDrill if GS.pn else constraints.min_through_drill
+        self.via_drill_d = min_drill
         self.via_drill = self._vias_m[0][0] if self._vias_m else INF
         self.via_drill_min = min(self.via_drill_d, self.via_drill)
         self.via_drill_real_ec = self.via_drill_ec = self._vias_ec_m[0][0] if self._vias_ec_m else INF
@@ -843,13 +854,13 @@ class ReportOptions(VariantOptions):
         self.via_drill_real_ec_min = adjust_drill(self.via_drill_ec_min)
         # Pad Drill
         # No minimum defined (so no _d)
-        self.pad_drill_min = self.pad_drill if GS.ki5 else ds.m_MinThroughDrill
-        self.pad_drill_pth_min = self.pad_drill_pth if GS.ki5 else ds.m_MinThroughDrill
-        self.pad_drill_npth_min = self.pad_drill_npth if GS.ki5 else ds.m_MinThroughDrill
-        self.pad_drill_real_min = self.pad_drill_real if GS.ki5 else adjust_drill(ds.m_MinThroughDrill, False)
-        self.pad_drill_pth_real_min = self.pad_drill_pth_real if GS.ki5 else adjust_drill(ds.m_MinThroughDrill, True)
-        self.pad_drill_npth_real_min = self.pad_drill_npth_real if GS.ki5 else adjust_drill(ds.m_MinThroughDrill, False)
-        self.pad_drill_real_ec_min = self.pad_drill_real_ec if GS.ki5 else adjust_drill(ds.m_MinThroughDrill, False)
+        self.pad_drill_min = min_drill
+        self.pad_drill_pth_min = min_drill
+        self.pad_drill_npth_min = min_drill
+        self.pad_drill_real_min = adjust_drill(min_drill, False)
+        self.pad_drill_pth_real_min = adjust_drill(min_drill, True)
+        self.pad_drill_npth_real_min = adjust_drill(min_drill, False)
+        self.pad_drill_real_ec_min = adjust_drill(min_drill, False)
         # Drill overall
         self.drill_d = min(self.via_drill_d, self.pad_drill)
         self.drill_pth_d = min(self.via_drill_d, self.pad_drill_pth)
@@ -904,8 +915,8 @@ class ReportOptions(VariantOptions):
             self.micro_vias = YES_NO[GS.global_allow_microvias]
             self.blind_vias = YES_NO[GS.global_allow_blind_buried_vias]
         else:
-            self.micro_vias = YES_NO[ds.m_MicroViasAllowed]
-            self.blind_vias = YES_NO[ds.m_BlindBuriedViaAllowed]
+            self.micro_vias = YES_NO[self._ds.m_MicroViasAllowed]
+            self.blind_vias = YES_NO[self._ds.m_BlindBuriedViaAllowed]
         if self.blind_vias == 'no' and self.blind_vias_count:
             via_name = "Blind" if GS.ki10 else "Buried/blind"
             logger.warning(W_BLINDVIAS+f"{via_name} vias not allowed, but found {self.blind_vias_count}")
@@ -913,9 +924,9 @@ class ReportOptions(VariantOptions):
             logger.warning(W_BURIEDVIAS+f"Buried vias not allowed, but found {self.buried_vias_count}")
         if self.micro_vias == 'no' and self.micro_vias_count:
             logger.warning(W_MICROVIAS+f"Micro vias not allowed, but found {self.micro_vias_count}")
-        self.uvia_pad = ds.m_MicroViasMinSize
-        self.uvia_drill = ds.m_MicroViasMinDrill
-        via_sizes = board.GetViasDimensionsList()
+        self.uvia_pad = self._ds.m_MicroViasMinSize if GS.pn else constraints.min_microvia_size
+        self.uvia_drill = self._ds.m_MicroViasMinDrill if GS.pn else constraints.min_microvia_drill
+        via_sizes = GS.get_predefined_via_sizes(board)
         self._vias_defined = set()
         self._via_sizes_sorted = []
         self.oar_vias_d = self.oar_vias_ec_d = INF
@@ -958,7 +969,7 @@ class ReportOptions(VariantOptions):
         ###########################################################
         # General stats
         ###########################################################
-        self._track_sizes = board.GetTrackWidthList()
+        self._track_sizes = GS.get_predefined_track_widths(board)
         self._tracks_defined = set(self._track_sizes)
         ###########################################################
         # Solder paste stats
@@ -969,22 +980,24 @@ class ReportOptions(VariantOptions):
         self.paste_pads_front_area = self.paste_pads_bottom_area = 0
         for m in modules:
             for pad in GS.fp_get_pads(m):
-                on_top = pad.IsOnLayer(GS.F_Paste)
-                on_bottom = pad.IsOnLayer(GS.B_Paste)
+                on_top = GS.pad_is_on_layer(board, pad, GS.F_Paste)
+                on_bottom = GS.pad_is_on_layer(board, pad, GS.B_Paste)
                 if not on_top and not on_bottom:
                     continue
-                shape = pad.GetShape()
-                size = pad.GetSize()
-                if GS.ki9:
-                    area = GS.to_mm(GS.to_mm(pad.GetEffectivePolygon(GS.F_Cu if on_top else GS.B_Cu).Area()))
-                elif GS.ki6:
+                layer = GS.F_Cu if on_top else GS.B_Cu
+                shape = GS.pad_get_shape(pad, layer)
+                size = GS.pad_get_size(pad, layer)
+                if GS.ki9 and GS.pn:
+                    # TODO: Not implemented in KiPy (#160)
+                    area = GS.to_mm(GS.to_mm(pad.GetEffectivePolygon(layer).Area()))
+                elif GS.ki6 and GS.pn:
                     area = GS.to_mm(GS.to_mm(pad.GetEffectivePolygon().Area()))
-                elif shape == GS.pn.PAD_SHAPE_CIRCLE:
+                elif shape == GS.PSS_CIRCLE:
                     radius = GS.to_mm(size.x/2)
                     area = math.pi*radius*radius
-                elif shape == GS.pn.PAD_SHAPE_RECT:
+                elif shape == GS.PSS_RECTANGLE:
                     area = GS.to_mm(size.x)*GS.to_mm(size.y)
-                elif shape == GS.pn.PAD_SHAPE_OVAL:
+                elif shape == GS.PSS_OVAL:
                     if size.x > size.y:
                         dia_major = GS.to_mm(size.x)
                         dia_minor = GS.to_mm(size.y)
@@ -994,8 +1007,8 @@ class ReportOptions(VariantOptions):
                     area = dia_major*dia_minor
                     # Adjust the area, here the dia_minor is the diameter for a circle
                     area -= (1-math.pi/4)*dia_minor*dia_minor
-                elif shape == GS.pn.PAD_SHAPE_TRAPEZOID:
-                    delta = pad.GetDelta()
+                elif shape == GS.PSS_TRAPEZOID:
+                    delta = GS.pad_get_trapezoid_delta(pad, layer)
                     if delta.x:
                         a = GS.to_mm(size.y-delta.y)
                         b = GS.to_mm(size.y+delta.y)
@@ -1005,25 +1018,27 @@ class ReportOptions(VariantOptions):
                         b = GS.to_mm(size.x+delta.x)
                         h = GS.to_mm(size.y)
                     area = a*b/2*h
-                elif shape == GS.pn.PAD_SHAPE_ROUNDRECT:
+                elif shape == GS.PSS_ROUNDRECT:
                     area = GS.to_mm(size.x)*GS.to_mm(size.y)
                     # Adjust the corners area
-                    radius = GS.to_mm(pad.GetRoundRectCornerRadius())
+                    if GS.pn:
+                        radius = GS.to_mm(pad.GetRoundRectCornerRadius())
+                    else:
+                        radius = GS.to_mm(min(size.x, size.y)*GS.pad_get_corner_rounding_ratio(pad, layer))
                     # Taking the 4 corners:
                     # - We computed a square: 2*radius*2*radius = 4*radius
                     # - But we should compute a circle: PI*radius*radius
                     area -= (4-math.pi)*radius*radius
-                # Introduced in KiCad 6, so we can use GetEffectivePolygon
-                # elif shape == GS.pn.PAD_SHAPE_CHAMFERED_RECT:
-                #     area = GS.to_mm(size.x)*GS.to_mm(size.y)
-                #     sz = pad.GetChamferRectRatio()*GS.to_mm(min(size.x, size.y))
-                #     corners = pad.GetChamferPositions()
-                #     n_corners = 1 if corners & 1 else 0
-                #     n_corners += 1 if corners & 2 else 0
-                #     n_corners += 1 if corners & 4 else 0
-                #     n_corners += 1 if corners & 8 else 0
-                #     area -= n_corners*sz*sz/2
-                elif shape == GS.pn.PAD_SHAPE_CUSTOM:
+                elif shape == GS.PSS_CHAMFEREDRECT:
+                    area = GS.to_mm(size.x)*GS.to_mm(size.y)
+                    sz = GS.pad_get_chamfer_ratio(pad, layer)*GS.to_mm(min(size.x, size.y))
+                    corners = GS.pad_get_chamfer_positions(pad, layer)
+                    n_corners = 1 if corners.top_left else 0
+                    n_corners += 1 if corners.top_right else 0
+                    n_corners += 1 if corners.bottom_left else 0
+                    n_corners += 1 if corners.bottom_right else 0
+                    area -= n_corners*sz*sz/2
+                elif shape == GS.PSS_CUSTOM and GS.pn:
                     poly = pad.GetCustomShapeAsPolygon()
                     area = GS.to_mm(GS.to_mm(poly.Area()))
                 else:
@@ -1050,7 +1065,7 @@ class ReportOptions(VariantOptions):
         ###########################################################
         # Testpoints report
         ###########################################################
-        nets = GS.board.GetNetsByName()
+        nets = GS.get_nets_by_name(board)
         self.testpoint_pads = 0
         self.total_pads = len(pad_properties)
         nets_with_tp = {}
@@ -1058,8 +1073,7 @@ class ReportOptions(VariantOptions):
             if p.fab_property == GS.PFP_TESTPOINT:
                 self.testpoint_pads += 1
                 nets_with_tp[p.net] = nets_with_tp.get(p.net, [])+[p.name]
-        cnd = GS.board.GetConnectivity()
-        self.total_nets = cnd.GetNetCount()
+        self.total_nets = len(nets) - (1 if '' in nets else 0)
         self.nets_with_testpoint = len(nets_with_tp)
         self.testpoint_coverage = (self.nets_with_testpoint/self.total_nets)*100 if self.total_nets else 0
         self._nets_without_testpoint = [str(n) for n in nets.keys() if str(n) and str(n) not in nets_with_tp]

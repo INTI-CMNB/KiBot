@@ -29,6 +29,16 @@ INVALID_CHARS = r'[?%*:|"<>]'
 KICAD_DYNAMIC_VARS = {'VARIANT', 'VARIANT_DESC', 'SHEETNAME', 'SHEETPATH', 'SHEETFILE'}
 
 
+class ChamferedRectCorners(object):
+    pass
+
+
+class ViaDimension(object):
+    def __init__(self, diameter, drill):
+        self.m_Diameter = diameter
+        self.m_Drill = drill
+
+
 class GS(object):
     """
     Class to keep the global settings.
@@ -501,6 +511,26 @@ class GS(object):
         return board.get_items(GS.kp.proto.common.types.KiCadObjectType.KOT_PCB_FOOTPRINT)
 
     @staticmethod
+    def get_tracks_kp(board=None):
+        board = board or GS.board
+        return board.get_tracks()
+
+    @staticmethod
+    def get_tracks_pn(board=None):
+        board = board or GS.board
+        return [t for t in board.GetTracks() if t.GetClass() == 'PCB_TRACK']
+
+    @staticmethod
+    def get_vias_kp(board=None):
+        board = board or GS.board
+        return board.get_vias()
+
+    @staticmethod
+    def get_vias_pn(board=None):
+        board = board or GS.board
+        return [t.Cast() for t in board.GetTracks() if t.GetClass() == 'PCB_VIA']
+
+    @staticmethod
     def get_aux_origin_pn():
         if GS.board is None:
             return GS.pn.wxPoint(0, 0)
@@ -530,6 +560,14 @@ class GS(object):
     @staticmethod
     def fp_get_position_kp(footprint):
         return footprint.position
+
+    @staticmethod
+    def fp_get_layer_kp(footprint):
+        return footprint.layer
+
+    @staticmethod
+    def fp_get_layer_pn(footprint):
+        return footprint.GetLayer()
 
     @staticmethod
     def fp_get_size_pn(footprint):
@@ -1725,14 +1763,21 @@ class GS(object):
         return GS.kp.util.board_layer.layer_from_canonical_name(f'In{n}.Cu')
 
     @staticmethod
-    def get_via_width(via):
-        if not GS.ki9:
-            return via.GetWidth()
+    def get_via_width_k5(via):
+        return via.GetWidth()
+
+    @staticmethod
+    def get_via_width_k9(via):
         # On KiCad 9 we can have a different width for each layer
         # To potentially support more than 32 layers (and they aren't currently supported) the code became a nightmare
         start = GS.copper_layer_to_ordinal(via.TopLayer())
         end = GS.copper_layer_to_ordinal(via.BottomLayer())
         res = [via.GetWidth(GS.ordinal_to_copper_layer(layer)) for layer in range(start, end+1)]
+        return res
+
+    @staticmethod
+    def get_via_width_kp(via):
+        res = [max(ps.size.x, ps.size.y) for ps in via.padstack.copper_layers]
         return res
 
     @staticmethod
@@ -1950,6 +1995,126 @@ class GS(object):
         return pad.number
 
     @staticmethod
+    def pad_get_drill_size_pn(pad):
+        return pad.GetDrillSize()
+
+    @staticmethod
+    def pad_get_drill_size_kp(pad):
+        return pad.padstack.drill.diameter
+
+    @staticmethod
+    def pad_get_attribute_pn(pad):
+        return pad.GetAttribute()
+
+    @staticmethod
+    def pad_get_attribute_kp(pad):
+        return pad.pad_type
+
+    @staticmethod
+    def pad_get_size_pn(pad, layer):
+        return pad.GetSize()
+
+    @staticmethod
+    def pad_get_size_kp(pad, layer):
+        for ps in pad.padstack.copper_layers:
+            if ps.layer == layer:
+                return ps.size
+        return None
+
+    @staticmethod
+    def pad_is_on_layer_pn(board, pad, layer):
+        return pad.IsOnLayer(layer)
+
+    @staticmethod
+    def pad_is_on_layer_kp(board, pad, layer):
+        return board.check_padstack_presence_on_layers(pad, layer)[pad][layer]
+
+    @staticmethod
+    def pad_get_shape_pn(pad, layer):
+        return pad.GetShape()
+
+    @staticmethod
+    def pad_get_shape_kp(pad, layer):
+        for ps in pad.padstack.copper_layers:
+            if ps.layer == layer:
+                return ps.shape
+        return None
+
+    @staticmethod
+    def pad_get_trapezoid_delta_pn(pad, layer):
+        return pad.GetDelta()
+
+    @staticmethod
+    def pad_get_trapezoid_delta_kp(pad, layer):
+        for ps in pad.padstack.copper_layers:
+            if ps.layer == layer:
+                return ps.trapezoid_delta
+        return None
+
+    @staticmethod
+    def pad_get_corner_rounding_ratio_pn(pad, layer):
+        return pad.GetRoundRectCornerRadius()
+
+    @staticmethod
+    def pad_get_corner_rounding_ratio_kp(pad, layer):
+        for ps in pad.padstack.copper_layers:
+            if ps.layer == layer:
+                return ps.corner_rounding_ratio
+        return None
+
+    @staticmethod
+    def pad_get_chamfer_ratio_pn(pad, layer):
+        return pad.GetChamferRectRatio()
+
+    @staticmethod
+    def pad_get_chamfer_ratio_kp(pad, layer):
+        for ps in pad.padstack.copper_layers:
+            if ps.layer == layer:
+                return ps.chamfer_ratio
+        return None
+
+    @staticmethod
+    def pad_get_chamfer_positions_pn(pad, layer):
+        corners = pad.GetChamferPositions()
+        res = ChamferedRectCorners()
+        res.top_left = corners & 1
+        res.top_right = corners & 2
+        res.bottom_left = corners & 4
+        res.bottom_right = corners & 8
+        return res
+
+    @staticmethod
+    def pad_get_chamfer_positions_kp(pad, layer):
+        for ps in pad.padstack.copper_layers:
+            if ps.layer == layer:
+                return ps.chamfered_corners
+        return None
+
+    @staticmethod
+    def get_nets_by_name_pn(board):
+        return board.GetNetsByName()
+
+    @staticmethod
+    def get_nets_by_name_kp(board):
+        return {n.name: n.code for n in board.get_nets()}
+
+    @staticmethod
+    def get_predefined_track_widths_pn(board):
+        return board.GetTrackWidthList()
+
+    @staticmethod
+    def get_predefined_track_widths_kp(board):
+        return [t.width for t in board.get_design_rules().rules.predefined_sizes.tracks]
+
+    @staticmethod
+    def get_predefined_via_sizes_pn(board):
+        return board.GetViasDimensionsList()
+
+    @staticmethod
+    def get_predefined_via_sizes_kp(board):
+        return [ViaDimension(v.diameter, v.drill) for v in board.get_design_rules().rules.predefined_sizes.vias]
+
+    @staticmethod
     def pcb_set_variant_pn(variant):
         if variant is None:
             return None
@@ -1990,6 +2155,30 @@ class GS(object):
             GS.exit_with_error(f"Error starting KiCad API server: {e}", KIPY_ERROR)
 
     @staticmethod
+    def via_get_drill_pn(via):
+        return via.GetDrill()
+
+    @staticmethod
+    def via_get_drill_kp(via):
+        return via.drill_diameter
+
+    @staticmethod
+    def via_get_type_pn(via):
+        return via.GetViaType()
+
+    @staticmethod
+    def via_get_type_kp(via):
+        return via.type
+
+    @staticmethod
+    def track_get_width_pn(t):
+        return t.GetWidth()
+
+    @staticmethod
+    def track_get_width_kp(t):
+        return t.width
+
+    @staticmethod
     def set_version_pointers():
         """ Used to setup function pointers according to the API and its version """
         GS.kikit_units_to_kicad = {'mm': GS.IU_PER_MM, 'cm': 10*GS.IU_PER_MM, 'dm': 100*GS.IU_PER_MM,
@@ -2025,14 +2214,18 @@ class GS(object):
                 GS.copper_layer_to_ordinal = GS.copper_layer_to_ordinal_k9
                 GS.inner_layer_index = GS.inner_layer_index_k9
                 GS.create_eda_rect = GS.create_eda_rect_k9
+                GS.get_via_width = GS.get_via_width_k5
             else:
                 GS.layer_is_inner = GS.layer_is_inner_k5
                 GS.ordinal_to_copper_layer = GS.ordinal_to_copper_layer_k5
                 GS.copper_layer_to_ordinal = GS.copper_layer_to_ordinal_k5
                 GS.inner_layer_index = GS.inner_layer_index_k5
+                GS.get_via_width = GS.get_via_width_k9
             GS.is_layer_enabled = GS.is_layer_enabled_k5
             GS.get_modules = GS.get_modules_k6
             GS.get_modules_board = GS.get_modules_board_k6
+            GS.get_tracks = GS.get_tracks_pn
+            GS.get_vias = GS.get_vias_pn
             GS.compute_pcb_boundary = GS.compute_pcb_boundary_k6
             GS.compute_boundary_layers = GS.compute_boundary_layers_k6
             GS.to_mm = GS.to_mm_k5
@@ -2049,6 +2242,7 @@ class GS(object):
             GS.fp_is_bottom = GS.fp_is_bottom_pn
             GS.fp_get_position = GS.fp_get_position_pn
             GS.fp_get_size = GS.fp_get_size_pn
+            GS.fp_get_layer = GS.fp_get_layer_pn
             GS.fp_get_pads = GS.fp_get_pads_pn
             GS.fp_get_lib_and_name = GS.fp_get_lib_and_name_pn
             GS.fp_get_allow_missing_courtyard = GS.fp_get_allow_missing_courtyard_pn
@@ -2060,6 +2254,15 @@ class GS(object):
             GS.pad_get_fab_property = GS.pad_get_fab_property_pn
             GS.pad_has_hole = GS.pad_has_hole_pn
             GS.pad_get_number = GS.pad_get_number_pn
+            GS.pad_get_drill_size = GS.pad_get_drill_size_pn
+            GS.pad_get_attribute = GS.pad_get_attribute_pn
+            GS.pad_get_size = GS.pad_get_size_pn
+            GS.pad_is_on_layer = GS.pad_is_on_layer_pn
+            GS.pad_get_shape = GS.pad_get_shape_pn
+            GS.pad_get_trapezoid_delta = GS.pad_get_trapezoid_delta_pn
+            GS.pad_get_corner_rounding_ratio = GS.pad_get_corner_rounding_ratio_pn
+            GS.pad_get_chamfer_ratio = GS.pad_get_chamfer_ratio_pn
+            GS.pad_get_chamfer_positions = GS.pad_get_chamfer_positions_pn
             GS.pcb_set_variant = GS.pcb_set_variant_pn
             GS.inflate_box = GS.inflate_box_pn
             GS.get_start_point = GS.get_start_point_pn
@@ -2076,6 +2279,12 @@ class GS(object):
             GS.angle = GS.angle_pn
             GS.empty_list_of_layers = GS.empty_list_of_layers_pn
             GS.add_layer_to_list = GS.add_layer_to_list_pn
+            GS.track_get_width = GS.track_get_width_pn
+            GS.via_get_drill = GS.via_get_drill_pn
+            GS.via_get_type = GS.via_get_type_pn
+            GS.get_nets_by_name = GS.get_nets_by_name_pn
+            GS.get_predefined_track_widths = GS.get_predefined_track_widths_pn
+            GS.get_predefined_via_sizes = GS.get_predefined_via_sizes_pn
         elif GS.kp is not None:
             GS.get_footprint_orientation_in_degrees = GS.get_footprint_orientation_in_degrees_kp
             GS.get_pad_orientation_in_degrees = GS.get_pad_orientation_in_degrees_kp
@@ -2086,6 +2295,9 @@ class GS(object):
             GS.inner_layer_index = GS.inner_layer_index_kp
             GS.get_modules = GS.get_modules_kp
             GS.get_modules_board = GS.get_modules_board_kp
+            GS.get_tracks = GS.get_tracks_kp
+            GS.get_vias = GS.get_vias_kp
+            GS.get_via_width = GS.get_via_width_kp
             GS.compute_pcb_boundary = GS.compute_pcb_boundary_kp
             GS.compute_boundary_layers = GS.compute_boundary_layers_kp
             GS.to_mm = GS.kp.util.units.to_mm
@@ -2106,6 +2318,7 @@ class GS(object):
             GS.fp_get_position = GS.fp_get_position_kp
             GS.fp_get_size = GS.fp_get_size_kp
             GS.fp_get_pads = GS.fp_get_pads_kp
+            GS.fp_get_layer = GS.fp_get_layer_kp
             GS.fp_get_lib_and_name = GS.fp_get_lib_and_name_kp
             GS.fp_get_allow_missing_courtyard = GS.fp_get_allow_missing_courtyard_kp
             GS.fp_get_mounting_style_str = GS.fp_get_mounting_style_str_kp
@@ -2117,6 +2330,15 @@ class GS(object):
             GS.pad_get_fab_property = GS.pad_get_fab_property_kp
             GS.pad_has_hole = GS.pad_has_hole_kp
             GS.pad_get_number = GS.pad_get_number_kp
+            GS.pad_get_drill_size = GS.pad_get_drill_size_kp
+            GS.pad_get_attribute = GS.pad_get_attribute_kp
+            GS.pad_get_size = GS.pad_get_size_kp
+            GS.pad_is_on_layer = GS.pad_is_on_layer_kp
+            GS.pad_get_shape = GS.pad_get_shape_kp
+            GS.pad_get_trapezoid_delta = GS.pad_get_trapezoid_delta_kp
+            GS.pad_get_corner_rounding_ratio = GS.pad_get_corner_rounding_ratio_kp
+            GS.pad_get_chamfer_ratio = GS.pad_get_chamfer_ratio_kp
+            GS.pad_get_chamfer_positions = GS.pad_get_chamfer_positions_kp
             GS.pcb_set_variant = GS.pcb_set_variant_kp
             GS.get_start_point = GS.get_start_point_kp
             GS.get_end_point = GS.get_end_point_kp
@@ -2132,3 +2354,9 @@ class GS(object):
             GS.angle = GS.angle_kp
             GS.empty_list_of_layers = GS.empty_list_of_layers_kp
             GS.add_layer_to_list = GS.add_layer_to_list_kp
+            GS.track_get_width = GS.track_get_width_kp
+            GS.via_get_drill = GS.via_get_drill_kp
+            GS.via_get_type = GS.via_get_type_kp
+            GS.get_nets_by_name = GS.get_nets_by_name_kp
+            GS.get_predefined_track_widths = GS.get_predefined_track_widths_kp
+            GS.get_predefined_via_sizes = GS.get_predefined_via_sizes_kp

@@ -485,6 +485,19 @@ def get_layers_info_pn():
     else:
         GS.IU_PER_MM = pcbnew.pcbIUScale.IU_PER_MM
         GS.IU_PER_MILS = pcbnew.pcbIUScale.IU_PER_MILS
+    # Pad Type
+    GS.PT_PTH = pcbnew.PAD_ATTRIB_PTH
+    GS.PT_NPTH = pcbnew.PAD_ATTRIB_NPTH
+    GS.PT_SMD = pcbnew.PAD_ATTRIB_SMD
+    GS.PT_EDGE_CONNECTOR = pcbnew.PAD_ATTRIB_CONN
+    # Pad Shape
+    GS.PSS_CIRCLE = pcbnew.PAD_SHAPE_CIRCLE
+    GS.PSS_RECTANGLE = pcbnew.PAD_SHAPE_RECT
+    GS.PSS_OVAL = pcbnew.PAD_SHAPE_OVAL
+    GS.PSS_TRAPEZOID = pcbnew.PAD_SHAPE_TRAPEZOID
+    GS.PSS_ROUNDRECT = pcbnew.PAD_SHAPE_ROUNDRECT
+    GS.PSS_CHAMFEREDRECT = pcbnew.PAD_SHAPE_CHAMFERED_RECT
+    GS.PSS_CUSTOM = pcbnew.PAD_SHAPE_CUSTOM
 
 
 def get_layers_info_kp():
@@ -587,6 +600,14 @@ def get_layers_info_kp():
     GS.PFP_CASTELLATED = bt2.PFP_CASTELLATED
     GS.PFP_MECHANICAL = bt2.PFP_MECHANICAL
     GS.PFP_PRESSFIT = bt2.PFP_PRESSFIT
+    # Pad Shape
+    GS.PSS_CIRCLE = bt2.PSS_CIRCLE
+    GS.PSS_RECTANGLE = bt2.PSS_RECTANGLE
+    GS.PSS_OVAL = bt2.PSS_OVAL
+    GS.PSS_TRAPEZOID = bt2.PSS_TRAPEZOID
+    GS.PSS_ROUNDRECT = bt2.PSS_ROUNDRECT
+    GS.PSS_CHAMFEREDRECT = bt2.PSS_CHAMFEREDRECT
+    GS.PSS_CUSTOM = bt2.PSS_CUSTOM
     # Units
     ct2 = kipy.proto.common.types.enums_pb2
     GS.U_INCH = ct2.U_INCH
