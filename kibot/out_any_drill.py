@@ -16,7 +16,7 @@ from .optionable import Optionable
 from .out_base import VariantOptions
 from .gs import GS
 from .layer import Layer
-from .misc import W_NODRILL, DONT_STOP
+from .misc import W_NODRILL, DONT_STOP, KICAD_VERSION_10_0_5
 from .macros import macros, document  # noqa: F401
 from . import log
 
@@ -257,8 +257,9 @@ class AnyDrill(VariantOptions):
                 l1 = AnyDrill._get_layer_name(l1i)
                 l2i = via.BottomLayer()
                 l2 = AnyDrill._get_layer_name(l2i)
-                if GS.ki10 and l1i > l2i:
+                if GS.ki10 and GS.kicad_version_n <= KICAD_VERSION_10_0_5 and l1i > l2i:
                     # KiCad bug https://gitlab.com/kicad/code/kicad/-/work_items/23452
+                    # Fixed in KiCad 10.0.6
                     aux = l1
                     l1 = l2
                     l2 = aux
