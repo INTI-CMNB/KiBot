@@ -81,7 +81,7 @@ def test_ibom_all_ops(test_dir):
                                     r'"show_silkscreen": false',
                                     r'"highlight_pin1": "selected"',
                                     r'"redraw_on_drag": false',
-                                    r'"board_rotation": 18.0',  # 90/5
+                                    r'"board_rotation": 18',  # 90/5
                                     r'"offset_back_rotation": true',
                                     r'"checkboxes": "Sourced,Placed,Bogus"',
                                     r'"bom_view": "top-bottom"',
