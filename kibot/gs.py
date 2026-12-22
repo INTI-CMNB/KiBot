@@ -1009,15 +1009,15 @@ class GS(object):
         return footprint.GetOrientation().AsRadians() if GS.ki7 else footprint.GetOrientationRadians()
 
     @staticmethod
-    def get_footprint_orientation_in_degrees_k5(footprint):
+    def fp_get_orientation_in_degrees_k5(footprint):
         return footprint.GetOrientationDegrees()
 
     @staticmethod
-    def get_footprint_orientation_in_degrees_k7(footprint):
+    def fp_get_orientation_in_degrees_k7(footprint):
         return footprint.GetOrientation().AsDegrees()
 
     @staticmethod
-    def get_footprint_orientation_in_degrees_kp(footprint):
+    def fp_get_orientation_in_degrees_kp(footprint):
         return footprint.orientation.degrees
 
     @staticmethod
@@ -2270,11 +2270,11 @@ class GS(object):
             else:
                 GS.fp_set_fields_pn = GS.fp_set_fields_k6
             if GS.ki7:
-                GS.get_footprint_orientation_in_degrees = GS.get_footprint_orientation_in_degrees_k7
+                GS.fp_get_orientation_in_degrees = GS.fp_get_orientation_in_degrees_k7
                 GS.get_pad_orientation_in_degrees = GS.get_pad_orientation_in_degrees_k7
                 GS.create_eda_rect = GS.create_eda_rect_k7
             else:
-                GS.get_footprint_orientation_in_degrees = GS.get_footprint_orientation_in_degrees_k5
+                GS.fp_get_orientation_in_degrees = GS.fp_get_orientation_in_degrees_k5
                 GS.get_pad_orientation_in_degrees = GS.get_pad_orientation_in_degrees_k5
                 GS.create_eda_rect = GS.create_eda_rect_k5
             if GS.ki8:
@@ -2370,7 +2370,7 @@ class GS(object):
             GS.get_predefined_via_sizes = GS.get_predefined_via_sizes_pn
             GS.update_items = GS.update_items_pn
         elif GS.kp is not None:
-            GS.get_footprint_orientation_in_degrees = GS.get_footprint_orientation_in_degrees_kp
+            GS.fp_get_orientation_in_degrees = GS.fp_get_orientation_in_degrees_kp
             GS.get_pad_orientation_in_degrees = GS.get_pad_orientation_in_degrees_kp
             GS.layer_is_inner = GS.layer_is_inner_kp
             GS.ordinal_to_copper_layer = GS.ordinal_to_copper_layer_kp

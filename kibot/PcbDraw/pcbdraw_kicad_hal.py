@@ -113,7 +113,7 @@ def load_board_data_pn(board, internal_to_svg, exclude_width) -> BoardData:
         # Position
         pos = m.GetPosition()
         position = Point(internal_to_svg(pos.x), internal_to_svg(pos.y))
-        rotation_degrees = GS.get_footprint_orientation_in_degrees(m)
+        rotation_degrees = GS.fp_get_orientation_in_degrees(m)
         components.append(Component(library=library, footprint=footprint, reference=reference, value=value,
                                     position=position, rotation_degrees=rotation_degrees, side=side,
                                     properties=properties))
@@ -189,7 +189,7 @@ def load_board_data_kp(board, internal_to_svg, exclude_width) -> BoardData:
                properties[p.name] = p.text.value
         # Position
         position = Point(internal_to_svg(m.position.x), internal_to_svg(m.position.y))
-        rotation_degrees = GS.get_footprint_orientation_in_degrees(m)
+        rotation_degrees = GS.fp_get_orientation_in_degrees(m)
         components.append(Component(library=library, footprint=footprint, reference=reference, value=value,
                                     position=position, rotation_degrees=rotation_degrees, side=side,
                                     properties=properties))
