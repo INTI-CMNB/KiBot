@@ -514,7 +514,11 @@ class PcbDrawOptions(VariantOptions):
         # Apply any variant
         self.filter_pcb_components(do_3D=True)
         # Create the image
-        self.create_image(name, GS.board)
+        if GS.kp:
+            with self.kipy_job_with_modified_pcb(new_api_instance=True):
+                self.create_image(name, GS.board)
+        else:
+            self.create_image(name, GS.board)
         # Undo the variant
         self.unfilter_pcb_components(do_3D=True)
 
