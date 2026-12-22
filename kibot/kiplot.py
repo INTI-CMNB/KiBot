@@ -635,7 +635,9 @@ def get_board_comps_data(comps, kicad_variant=None):
                 elif name:
                     # We have pad a valid pad, assume this is all SMD and keep looking
                     c.smd = True
-    GS.pcb_set_variant(old_variant)
+    if kicad_variant is not None and GS.pn is not None:
+        logger.debug(f"Switching the PCB to {old_variant}")
+        GS.board.SetCurrentVariant(old_variant)
 
 
 def expand_comp_fields(c, env):
