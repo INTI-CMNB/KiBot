@@ -303,7 +303,7 @@ class PositionOptions(VariantOptions):
                 value = GS.fp_get_value(m)
                 _, footprint = GS.fp_get_lib_and_name(m, separated=True)
                 is_bottom = GS.fp_is_bottom(m)
-                rotation = m.GetOrientationDegrees()
+                rotation = GS.fp_get_orientation_in_degrees(m)
                 center = GS.fp_get_position(m)
                 center_x = center.x
                 center_y = center.y
