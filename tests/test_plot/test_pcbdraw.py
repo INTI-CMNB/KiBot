@@ -182,7 +182,8 @@ def test_pcbdraw_variant_3(test_dir):
 
 
 def test_pcbdraw_sub_pcb_bp(test_dir):
-    """ Test a multiboard example """
+    """ Test a multiboard example
+        Selected by coordinates """
     prj = 'batteryPack'
     ctx = context.TestContext(test_dir, prj, 'pcbdraw_sub_pcb_bp', '')
     ctx.run()
@@ -196,7 +197,8 @@ def test_pcbdraw_sub_pcb_bp(test_dir):
 
 
 def test_pcbdraw_sub_pcb_2(test_dir):
-    """ Test a multiboard example """
+    """ Test a multiboard example
+        Selected by reference """
     prj = 'multiboard'
     ctx = context.TestContext(test_dir, prj, 'pcbdraw_sub_pcb_2', '')
     ctx.run()
