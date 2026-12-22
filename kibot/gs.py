@@ -657,7 +657,36 @@ class GS(object):
         if not pads:
             return (0, 0)
         bb = GS._compute_boundary_for_items_kp(GS.board, pads, exact=False)
+        # This is the real box, the one we report is the one with 0 degrees orientation
+        bb = GS.kp_rotate_box(bb, -footprint.orientation.degrees)
         return (bb.size.x, bb.size.y)
+
+    @staticmethod
+    def kp_box_corners(box):
+        """Return fresh copies of the four corners of a box."""
+        x0, y0 = box.pos.x, box.pos.y
+        x1, y1 = x0 + box.size.x, y0 + box.size.y
+        return [
+            GS.kp.geometry.Vector2.from_xy(x0, y0),
+            GS.kp.geometry.Vector2.from_xy(x1, y0),
+            GS.kp.geometry.Vector2.from_xy(x1, y1),
+            GS.kp.geometry.Vector2.from_xy(x0, y1),
+        ]
+
+    @staticmethod
+    def kp_rotate_box(box, degrees, center=None):
+        """
+        Return the axis-aligned box enclosing `box` rotated by `degrees`.
+        Rotates around the box's own center unless `center` is given.
+        The input box is not modified.
+        """
+        if center is None:
+            center = box.center()
+
+        angle = GS.kp.geometry.Angle.from_degrees(degrees)
+        # Vector2.rotate() modifies the point in place and also returns it
+        corners = [p.rotate(angle, center) for p in GS.kp_box_corners(box)]
+        return GS.kp.geometry.Box2.from_points(corners)
 
     @staticmethod
     def unit_name_to_scale_factor(units):
