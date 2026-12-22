@@ -554,6 +554,83 @@ class GS(object):
         return GS.board.get_origin(GS.BOT_GRID)
 
     @staticmethod
+    def fp_get_texts_pn(footprint):
+        """ Returns just texts associated with the footprint, not fields """
+        return {gi.GetText().strip() for gi in footprint.GraphicalItems() if gi.GetClass() in ['MTEXT', 'PCB_TEXT']}
+
+    @staticmethod
+    def fp_get_texts_kp(footprint):
+        return {item.value.strip() for item in footprint.definition.items
+                if isinstance(item, (GS.kp.board_types.BoardText, GS.kp.board_types.BoardTextBox))}
+
+    @staticmethod
+    def fp_get_models_pn(footprint):
+        return footprint.Models()
+
+    @staticmethod
+    def fp_get_models_kp(footprint):
+        return footprint.definition.models
+
+    @staticmethod
+    def fp_set_models_pn(footprint, new_models):
+        """ Sets the list of 3D models for the footprint """
+        cur_models = footprint.Models()
+        for model in reversed(new_models):
+            cur_models.append(model)
+
+    @staticmethod
+    def fp_set_models_kp(footprint, new_models):
+        """ Sets the list of 3D models for the footprint.
+            It first removes the old ones, not needed if just changing the filenames """
+        GS.fp_remove_all_models_kp(footprint)
+        footprint.items = footprint.items+new_models
+
+    @staticmethod
+    def fp_remove_all_models_pn(footprint):
+        rem_m_models = []
+        models = footprint.Models()
+        while not models.empty():
+            rem_m_models.append(models.pop())
+        return rem_m_models
+
+    @staticmethod
+    def fp_remove_all_models_kp(footprint):
+        models = footprint.definition.models
+        # TODO: this should have remove_items
+        footprint.items = [item for item in footprint.definition.items
+                           if not isinstance(item, GS.kp.board_types.Footprint3DModel)]
+        return models
+
+    @staticmethod
+    def m3d_get_filename_pn(m3d):
+        return m3d.m_Filename
+
+    @staticmethod
+    def m3d_get_filename_kp(m3d):
+        return m3d.filename
+
+    @staticmethod
+    def m3d_set_filename_pn(m3d, filename):
+        old = m3d.m_Filename
+        m3d.m_Filename = filename
+        return old
+
+    @staticmethod
+    def m3d_set_filename_kp(m3d, filename):
+        old = m3d.filename
+        m3d.filename = filename
+        return old
+
+    @staticmethod
+    def update_items_kp(container, items):
+        container.update_items(items)
+
+    @staticmethod
+    def update_items_pn(container, items):
+        # PCBNew works on the actual data, no need to send it to KiCad
+        pass
+
+    @staticmethod
     def fp_get_position_pn(footprint):
         return footprint.GetPosition()
 
@@ -2247,7 +2324,13 @@ class GS(object):
             GS.fp_get_lib_and_name = GS.fp_get_lib_and_name_pn
             GS.fp_get_allow_missing_courtyard = GS.fp_get_allow_missing_courtyard_pn
             GS.fp_get_mounting_style_str = GS.fp_get_mounting_style_str_pn
+            GS.fp_get_texts = GS.fp_get_texts_pn
+            GS.fp_get_models = GS.fp_get_models_pn
+            GS.fp_set_models = GS.fp_set_models_pn
+            GS.fp_remove_all_models = GS.fp_remove_all_models_pn
             GS.fp_set_exclude_from_bom = GS.fp_set_exclude_from_bom_pn
+            GS.m3d_get_filename = GS.m3d_get_filename_pn
+            GS.m3d_set_filename = GS.m3d_set_filename_pn
             GS.pad_get_net_name = GS.pad_get_net_name_pn
             GS.pad_get_net_class = GS.pad_get_net_class_pn
             GS.pad_get_position = GS.pad_get_position_pn
@@ -2285,6 +2368,7 @@ class GS(object):
             GS.get_nets_by_name = GS.get_nets_by_name_pn
             GS.get_predefined_track_widths = GS.get_predefined_track_widths_pn
             GS.get_predefined_via_sizes = GS.get_predefined_via_sizes_pn
+            GS.update_items = GS.update_items_pn
         elif GS.kp is not None:
             GS.get_footprint_orientation_in_degrees = GS.get_footprint_orientation_in_degrees_kp
             GS.get_pad_orientation_in_degrees = GS.get_pad_orientation_in_degrees_kp
@@ -2322,8 +2406,14 @@ class GS(object):
             GS.fp_get_lib_and_name = GS.fp_get_lib_and_name_kp
             GS.fp_get_allow_missing_courtyard = GS.fp_get_allow_missing_courtyard_kp
             GS.fp_get_mounting_style_str = GS.fp_get_mounting_style_str_kp
+            GS.fp_get_texts = GS.fp_get_texts_kp
+            GS.fp_get_models = GS.fp_get_models_kp
+            GS.fp_set_models = GS.fp_set_models_kp
+            GS.fp_remove_all_models = GS.fp_remove_all_models_kp
             GS.fp_set_dnp = GS.fp_set_dnp_kp
             GS.fp_set_exclude_from_bom = GS.fp_set_exclude_from_bom_kp
+            GS.m3d_get_filename = GS.m3d_get_filename_kp
+            GS.m3d_set_filename = GS.m3d_set_filename_kp
             GS.pad_get_net_name = GS.pad_get_net_name_kp
             GS.pad_get_net_class = GS.pad_get_net_class_kp
             GS.pad_get_position = GS.pad_get_position_kp
@@ -2360,3 +2450,4 @@ class GS(object):
             GS.get_nets_by_name = GS.get_nets_by_name_kp
             GS.get_predefined_track_widths = GS.get_predefined_track_widths_kp
             GS.get_predefined_via_sizes = GS.get_predefined_via_sizes_kp
+            GS.update_items = GS.update_items_kp

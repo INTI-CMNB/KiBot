@@ -778,14 +778,13 @@ class VariantOptions(BaseOptions):
         self.restore_graphics_from_layer(board, comps_hash, self._ffab, self.old_ffab)
         self.restore_graphics_from_layer(board, comps_hash, self._bfab, self.old_bfab)
 
-    def replace_3D_models(self, models, new_model, c):
+    def replace_3D_models(self, m, new_model, c):
         """ Changes the 3D model using a provided model.
-            Stores changes in self._undo_3d_models_rep """
+            Stores changes in self._undo_3d_models_rep.
+            Items should be updated by the caller (KiPy) """
         logger.debug('Changing 3D models for '+c.ref)
         # Get the model references
-        models_l = []
-        while not models.empty():
-            models_l.append(models.pop())
+        models_l = GS.fp_get_models(m)
         # Check if we have more than one model
         c_models = len(models_l)
         if c_models > 1:
@@ -799,12 +798,11 @@ class VariantOptions(BaseOptions):
         # Change the models
         replaced = []
         for i, m3d in enumerate(models_l):
-            replaced.append(m3d.m_Filename)
-            m3d.m_Filename = new_model[i]
+            replaced.append(GS.m3d_set_filename(m3d, new_model[i]))
         self._undo_3d_models_rep[c.ref] = replaced
-        # Push the models back
-        for model in reversed(models_l):
-            models.append(model)
+        if GS.pn is not None:
+            # Push the models back
+            GS.fp_set_models(m, models_l)
 
     def get_models_from_footprint(self, m):
         if GS.pn is not None:
@@ -818,8 +816,7 @@ class VariantOptions(BaseOptions):
             return models_l, ref, lib_nickname
         # KiPy implementation
         lib_nickname = m.definition.id.library
-        ref = next(filter(lambda p: isinstance(p, GS.kp.board_types.Field) and p.name == 'Reference',
-                          m.texts_and_fields)).text.value
+        ref = m.reference_field.text.value
         models_l = [OldModel(m3d.filename) for m3d in m.definition.models]
         return models_l, ref, lib_nickname
 
@@ -863,25 +860,25 @@ class VariantOptions(BaseOptions):
         # Remove the 3D models for not fitted components
         logger.debug("Removing 3D models that aren't fitted")
         rem_models = []
+        modified_footprints = []
         for m in GS.get_modules_board(board):
             ref = GS.fp_get_reference(m)
             c = comps_hash.get(ref, None)
             if c:
                 # The filter/variant knows about this component
-                models = m.Models()
                 if not c.fitted:  # c.included was here, but the docs says this is for "BoM processing", not 3D
                     # Not fitted, remove the 3D model
                     logger.debug(f"- {c.ref} models removed")
-                    rem_m_models = []
-                    while not models.empty():
-                        rem_m_models.append(models.pop())
-                    rem_models.append(rem_m_models)
+                    rem_models.append(GS.fp_remove_all_models(m))
+                    modified_footprints.append(m)
                 else:
                     # Fitted
                     new_model = c.get_field_value(GS.global_field_3D_model)
                     if new_model:
                         # We will change the 3D model
-                        self.replace_3D_models(models, new_model, c)
+                        self.replace_3D_models(m, new_model, c)
+                        modified_footprints.append(m)
+        GS.update_items(board, modified_footprints)  # KiPy needs to send the changes back to KiCad
         self.rem_models = rem_models
 
     def restore_3D_models(self, board, comps_hash):
@@ -891,14 +888,14 @@ class VariantOptions(BaseOptions):
         if not comps_hash or not GS.global_remove_3D_models_for_dnp:
             return
         # Undo the removing
+        modified_footprints = []
         for m in GS.get_modules_board(board):
             ref = GS.fp_get_reference(m)
             c = comps_hash.get(ref, None)
             if c and not c.fitted:
-                models = m.Models()
-                restore = self.rem_models.pop(0)
-                for model in reversed(restore):
-                    models.append(model)
+                GS.fp_set_models(m, self.rem_models.pop(0))
+                modified_footprints.append(m)
+        GS.update_items(board, modified_footprints)  # KiPy needs to send the changes back to KiCad
 
     def apply_list_of_3D_models(self, enable: bool, slots, m, var):
         if self.extra_debug:
@@ -925,37 +922,35 @@ class VariantOptions(BaseOptions):
 
     def look_for_text_defs(self, m, field_regex, field_regex_sp, variant_name: str):
         found_slots = found_var = None
-        # Look for text objects
-        for gi in m.GraphicalItems():
-            if gi.GetClass() in ['MTEXT', 'PCB_TEXT']:
-                # Check if the text matches the magic style
-                text = gi.GetText().strip()
-                match = field_regex.match(text)
+        # Look for text objects (not fields)
+        for text in GS.fp_get_texts(m):
+            # Check if the text matches the magic style
+            match = field_regex.match(text)
+            if match:
+                if self.extra_debug:
+                    logger.debug(f" - By variant name: {text}")
+                # Check if this is for the current variant
+                var = match.group(1)
+                slots = match.group(2).split(',') if match.group(2) else []
+                # Do the match by variant name
+                if var == '_default_':
+                    found_slots, found_var = slots, var
+                    if self.extra_debug:
+                        logger.debug(f'- Found defaults: {found_slots}')
+                else:
+                    if var == variant_name:
+                        return slots, var
+            else:
+                # Try with the variant specific pattern
+                match = field_regex_sp.match(text)
                 if match:
                     if self.extra_debug:
-                        logger.debug(f" - By variant name: {text}")
-                    # Check if this is for the current variant
+                        logger.debug(f" - Variant specific: {text}")
                     var = match.group(1)
                     slots = match.group(2).split(',') if match.group(2) else []
-                    # Do the match by variant name
-                    if var == '_default_':
-                        found_slots, found_var = slots, var
-                        if self.extra_debug:
-                            logger.debug(f'- Found defaults: {found_slots}')
-                    else:
-                        if var == variant_name:
-                            return slots, var
-                else:
-                    # Try with the variant specific pattern
-                    match = field_regex_sp.match(text)
-                    if match:
-                        if self.extra_debug:
-                            logger.debug(f" - Variant specific: {text}")
-                        var = match.group(1)
-                        slots = match.group(2).split(',') if match.group(2) else []
-                        # Do the match using the variant mechanism
-                        if self.variant.matches_variant(var):
-                            return slots, var
+                    # Do the match using the variant mechanism
+                    if self.variant.matches_variant(var):
+                        return slots, var
         return found_slots, found_var
 
     def apply_3D_variant_aspect(self, board, enable: bool = False):
