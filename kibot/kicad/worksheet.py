@@ -29,8 +29,6 @@ else:
     FILL_T_FILLED_SHAPE = 0
     SHAPE_T_POLY = 4
 from .pcb import get_embedded_file
-from .pcb_draw_helpers import (GR_TEXT_HJUSTIFY_LEFT, GR_TEXT_HJUSTIFY_RIGHT, GR_TEXT_HJUSTIFY_CENTER,
-                               GR_TEXT_VJUSTIFY_TOP, GR_TEXT_VJUSTIFY_CENTER, GR_TEXT_VJUSTIFY_BOTTOM)
 from .sexpdata import load, dumps, SExpData, Symbol
 from .sexp_helpers import (_check_is_symbol_list, _check_float, _check_integer, _check_symbol_value, _check_str, _check_symbol,
                            _check_relaxed, _get_points, _check_symbol_str, Color)
@@ -242,16 +240,16 @@ class WksFont(object):
 
 class WksText(WksDrawing):
     c_name = 'tbtext'
-    V_JUSTIFY = {'top': GR_TEXT_VJUSTIFY_TOP, 'bottom': GR_TEXT_VJUSTIFY_BOTTOM}
-    H_JUSTIFY = {'center': GR_TEXT_HJUSTIFY_CENTER, 'right': GR_TEXT_HJUSTIFY_RIGHT, 'left': GR_TEXT_HJUSTIFY_LEFT}
+    V_JUSTIFY = {'top': GS.VA_TOP, 'bottom': GS.VA_BOTTOM}
+    H_JUSTIFY = {'center': GS.HA_CENTER, 'right': GS.HA_RIGHT, 'left': GS.HA_LEFT}
 
     def __init__(self):
         super().__init__()
         self.pos = wxPoint(0, 0)
         self.pos_ref = 'rbcorner'
         self.font = WksFont()
-        self.h_justify = GR_TEXT_HJUSTIFY_LEFT
-        self.v_justify = GR_TEXT_VJUSTIFY_CENTER
+        self.h_justify = GS.HA_LEFT
+        self.v_justify = GS.VA_CENTER
         self.text = ''
         self.rotate = 0
         self.max_len = 0

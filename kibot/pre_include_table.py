@@ -8,13 +8,10 @@
 import os
 import csv
 import re
-import pcbnew
 from .error import KiPlotConfigurationError
 from .gs import GS
 from .kicad.pcb_draw_helpers import (draw_rect, draw_line, draw_text, get_text_width,
-                                     draw_marker, get_marker_best_pen_size,
-                                     GR_TEXT_HJUSTIFY_LEFT, GR_TEXT_HJUSTIFY_RIGHT,
-                                     GR_TEXT_HJUSTIFY_CENTER)
+                                     draw_marker, get_marker_best_pen_size)
 from .kiplot import load_board, get_output_targets, look_for_output, run_output
 from .misc import W_NOMATCHGRP
 from .optionable import Optionable
@@ -24,9 +21,7 @@ from . import log
 from typing import Optional
 
 logger = log.get_logger()
-ALIGNMENT = {'left': GR_TEXT_HJUSTIFY_LEFT,
-             'center': GR_TEXT_HJUSTIFY_CENTER,
-             'right': GR_TEXT_HJUSTIFY_RIGHT}
+ALIGNMENT = {'left': GS.HA_LEFT, 'center': GS.HA_CENTER, 'right': GS.HA_RIGHT}
 VALID_OUTPUT_TYPES = {'bom', 'kibom', 'position', 'report', 'excellon', 'gerb_drill'}
 VALID_DRILL_TABLE_OUTPUTS = {'excellon', 'gerb_drill'}
 
@@ -131,7 +126,7 @@ def update_table_group(g, pos_x, pos_y, width: int, tlayer, ops, out, csv_file, 
     font = None
 
     for item in g.GetItems():
-        if not isinstance(item, pcbnew.PCB_TEXTBOX):
+        if not isinstance(item, GS.pn.PCB_TEXTBOX):
             GS.board.Delete(item)
         else:
             font = item.GetFont()
@@ -198,13 +193,13 @@ def update_table_group(g, pos_x, pos_y, width: int, tlayer, ops, out, csv_file, 
     for c in cols:
         c.w = int(c.width / total_rel_w * width)
         c.x = xpos_x
-        if out._text_alignment == GR_TEXT_HJUSTIFY_LEFT:
+        if out._text_alignment == GS.HA_LEFT:
             c.xoffset = 0
             c.xoffset_marker = int(font_w/2 + marker_padding)
-        elif out._text_alignment == GR_TEXT_HJUSTIFY_RIGHT:
+        elif out._text_alignment == GS.HA_RIGHT:
             c.xoffset = int(c.w - col_spacing_width)
             c.xoffset_marker = int(-font_w/2 - marker_padding)
-        elif out._text_alignment == GR_TEXT_HJUSTIFY_CENTER:
+        elif out._text_alignment == GS.HA_CENTER:
             c.xoffset = int(c.w / 2 - col_spacing_width / 2)
             c.xoffset_marker = 0
         xpos_x += c.w

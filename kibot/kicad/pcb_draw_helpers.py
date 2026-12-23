@@ -1,31 +1,13 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2024 Salvador E. Tropea
-# Copyright (c) 2024 Instituto Nacional de Tecnología Industrial
+# Copyright (c) 2024-2026 Salvador E. Tropea
+# Copyright (c) 2024-2026 Instituto Nacional de Tecnología Industrial
 # License: AGPL-3.0
 # Project: KiBot (formerly KiPlot)
 # Helper functions to draw on a BOARD object
 from ..gs import GS
 from math import sin, cos, radians
 from .drill_info import get_full_holes_list
-import pcbnew
 import re
-if GS.ki7:
-    # Is this change really needed??!!! People doesn't have much to do ...
-    GR_TEXT_HJUSTIFY_LEFT = pcbnew.GR_TEXT_H_ALIGN_LEFT
-    GR_TEXT_HJUSTIFY_RIGHT = pcbnew.GR_TEXT_H_ALIGN_RIGHT
-    GR_TEXT_HJUSTIFY_CENTER = pcbnew.GR_TEXT_H_ALIGN_CENTER
-    GR_TEXT_VJUSTIFY_TOP = pcbnew.GR_TEXT_V_ALIGN_TOP
-    GR_TEXT_VJUSTIFY_CENTER = pcbnew.GR_TEXT_V_ALIGN_CENTER
-    GR_TEXT_VJUSTIFY_BOTTOM = pcbnew.GR_TEXT_V_ALIGN_BOTTOM
-else:
-    GR_TEXT_HJUSTIFY_LEFT = pcbnew.GR_TEXT_HJUSTIFY_LEFT
-    GR_TEXT_HJUSTIFY_RIGHT = pcbnew.GR_TEXT_HJUSTIFY_RIGHT
-    GR_TEXT_HJUSTIFY_CENTER = pcbnew.GR_TEXT_HJUSTIFY_CENTER
-    GR_TEXT_VJUSTIFY_TOP = pcbnew.GR_TEXT_VJUSTIFY_TOP
-    GR_TEXT_VJUSTIFY_CENTER = pcbnew.GR_TEXT_VJUSTIFY_CENTER
-    GR_TEXT_VJUSTIFY_BOTTOM = pcbnew.GR_TEXT_VJUSTIFY_BOTTOM
-
-
 from .. import log
 
 logger = log.get_logger()
@@ -38,7 +20,7 @@ def draw_rect(g, x, y, w, h, layer, filled=False, line_w=10000):
         y += h
         draw_line(g, x, y, x, y, layer)
         return
-    nl = pcbnew.PCB_SHAPE(GS.board)
+    nl = GS.pn.PCB_SHAPE(GS.board)
     nl.SetShape(1)
     if filled:
         nl.SetFilled(True)
@@ -57,7 +39,7 @@ def draw_rect(g, x, y, w, h, layer, filled=False, line_w=10000):
 
 
 def draw_line(g, x1, y1, x2, y2, layer, line_w=10000):
-    nl = pcbnew.PCB_SHAPE(GS.board)
+    nl = GS.pn.PCB_SHAPE(GS.board)
     pos = nl.GetStart()
     pos.x = x1
     pos.y = y1
@@ -72,8 +54,8 @@ def draw_line(g, x1, y1, x2, y2, layer, line_w=10000):
     GS.board.Add(nl)
 
 
-def draw_text(g, x, y, text: str, h, w, layer, bold=False, alignment=GR_TEXT_HJUSTIFY_LEFT, font=None):
-    nt = pcbnew.PCB_TEXT(GS.board)
+def draw_text(g, x, y, text: str, h, w, layer, bold=False, alignment=GS.HA_LEFT, font=None):
+    nt = GS.pn.PCB_TEXT(GS.board)
     nt.SetText(text)
 
     nt.SetTextX(x)
@@ -82,7 +64,7 @@ def draw_text(g, x, y, text: str, h, w, layer, bold=False, alignment=GR_TEXT_HJU
     nt.SetTextWidth(w)
     nt.SetTextHeight(h)
     nt.SetHorizJustify(alignment)
-    nt.SetVertJustify(GR_TEXT_VJUSTIFY_CENTER)
+    nt.SetVertJustify(GS.VA_CENTER)
     if font:
         # segfault if overbars (~{text}) with custom fonts
         remove_overbars(nt)
@@ -97,13 +79,13 @@ def draw_text(g, x, y, text: str, h, w, layer, bold=False, alignment=GR_TEXT_HJU
     return nt, tb.GetWidth()
 
 
-def draw_text_box(g, x, y, width: int, height, text: str, h, w, layer, bold=False, alignment=GR_TEXT_HJUSTIFY_LEFT, font=None,
-                  v_align=GR_TEXT_VJUSTIFY_TOP, border=False, border_width_mm=0.1):
-    tb = pcbnew.PCB_TEXTBOX(GS.board)
+def draw_text_box(g, x, y, width: int, height, text: str, h, w, layer, bold=False, alignment=GS.HA_LEFT, font=None,
+                  v_align=GS.VA_TOP, border=False, border_width_mm=0.1):
+    tb = GS.pn.PCB_TEXTBOX(GS.board)
 
     # Geometry: a textbox is defined by its start/end corners
-    tb.SetStart(pcbnew.VECTOR2I(x, y))
-    tb.SetEnd(pcbnew.VECTOR2I(x + width, y + height))
+    tb.SetStart(GS.pn.VECTOR2I(x, y))
+    tb.SetEnd(GS.pn.VECTOR2I(x + width, y + height))
 
     tb.SetText(text)
     tb.SetLayer(layer)
@@ -114,7 +96,7 @@ def draw_text_box(g, x, y, width: int, height, text: str, h, w, layer, bold=Fals
         tb.SetFont(font)
 
     # Font size / weight
-    tb.SetTextSize(pcbnew.VECTOR2I(w, h))
+    tb.SetTextSize(GS.pn.VECTOR2I(w, h))
     if bold:
         tb.SetBold(bold)
 
@@ -147,13 +129,13 @@ def remove_overbars(txt: str):
 
 def draw_poly(g, points, layer, filled=False, line_w=10000):
     assert points and len(points) > 2, "A polygon requires at least 3 points"
-    sps = pcbnew.SHAPE_POLY_SET()
-    chain = pcbnew.SHAPE_LINE_CHAIN()
+    sps = GS.pn.SHAPE_POLY_SET()
+    chain = GS.pn.SHAPE_LINE_CHAIN()
     for (x, y) in points:
         chain.Append(x, y)
     chain.SetClosed(True)
     sps.AddOutline(chain)
-    ps = pcbnew.PCB_SHAPE(GS.board, pcbnew.SHAPE_T_POLY)
+    ps = GS.pn.PCB_SHAPE(GS.board, GS.pn.SHAPE_T_POLY)
     ps.SetPolyShape(sps)
     ps.SetLayer(layer)
     ps.SetFilled(filled)
@@ -163,7 +145,7 @@ def draw_poly(g, points, layer, filled=False, line_w=10000):
 
 
 def get_text_width(text: str, w=10000, bold=False, font=None):
-    nt = pcbnew.PCB_TEXT(GS.board)
+    nt = GS.pn.PCB_TEXT(GS.board)
     nt.SetText(text)
     if font:
         # segfault if overbars (~{text}) with custom fonts
@@ -178,10 +160,10 @@ def get_text_width(text: str, w=10000, bold=False, font=None):
 
 def draw_arc(g, x, y, angle_start, angle: float, radius: float, layer, line_w=10000):
     # print(f"arc {x} {y}")
-    arc = pcbnew.PCB_SHAPE(GS.board, pcbnew.SHAPE_T_ARC)
-    arc.SetCenter(GS.p2v_k7(pcbnew.wxPoint(x, y)))
+    arc = GS.pn.PCB_SHAPE(GS.board, GS.pn.SHAPE_T_ARC)
+    arc.SetCenter(GS.p2v_k7(GS.pn.wxPoint(x, y)))
 
-    start_point = pcbnew.wxPoint(0, 0)
+    start_point = GS.pn.wxPoint(0, 0)
     start_point.x = int(x + radius * cos(radians(angle_start)))
     start_point.y = int(y + radius * sin(radians(angle_start)))
     arc.SetStart(GS.p2v_k7(start_point))
@@ -210,16 +192,16 @@ def draw_oval(g, x, y, size_x, size_y, orientation, layer, line_w=10000):
     half_height = deltaxy // 2
 
     # Apply the orientation
-    corners = [pcbnew.wxPoint(-radius, -half_height),
-               pcbnew.wxPoint(-radius, half_height),
-               pcbnew.wxPoint(0, half_height),
-               pcbnew.wxPoint(radius, half_height),
-               pcbnew.wxPoint(radius, -half_height),
-               pcbnew.wxPoint(0, -half_height)]
-    s = pcbnew.SHAPE_SIMPLE()
+    corners = [GS.pn.wxPoint(-radius, -half_height),
+               GS.pn.wxPoint(-radius, half_height),
+               GS.pn.wxPoint(0, half_height),
+               GS.pn.wxPoint(radius, half_height),
+               GS.pn.wxPoint(radius, -half_height),
+               GS.pn.wxPoint(0, -half_height)]
+    s = GS.pn.SHAPE_SIMPLE()
     for c in corners:
         s.Append(GS.p2v_k7(c))
-    s.Rotate(orientation, GS.p2v_k7(pcbnew.wxPoint(0, 0)))
+    s.Rotate(orientation, GS.p2v_k7(GS.pn.wxPoint(0, 0)))
     for i in range(len(corners)):
         corners[i].x = s.CPoint(i).x
         corners[i].y = s.CPoint(i).y
@@ -346,7 +328,7 @@ def draw_marker(g, x, y, diameter, layer, shape_id, line_w=10000):
         0o162,  # \ O Sq Lz
     ]
 
-    if shape_id >= pcbnew.PLOTTER.MARKER_COUNT:
+    if shape_id >= GS.pn.PLOTTER.MARKER_COUNT:
         # Fallback shape
         draw_marker_circle(g, x, y, radius, layer, line_w)
     else:

@@ -498,6 +498,21 @@ def get_layers_info_pn():
     GS.PSS_ROUNDRECT = pcbnew.PAD_SHAPE_ROUNDRECT
     GS.PSS_CHAMFEREDRECT = pcbnew.PAD_SHAPE_CHAMFERED_RECT
     GS.PSS_CUSTOM = pcbnew.PAD_SHAPE_CUSTOM
+    # Text justify
+    if GS.ki7:
+        GS.HA_LEFT = pcbnew.GR_TEXT_H_ALIGN_LEFT
+        GS.HA_RIGHT = pcbnew.GR_TEXT_H_ALIGN_RIGHT
+        GS.HA_CENTER = pcbnew.GR_TEXT_H_ALIGN_CENTER
+        GS.VA_TOP = pcbnew.GR_TEXT_V_ALIGN_TOP
+        GS.VA_CENTER = pcbnew.GR_TEXT_V_ALIGN_CENTER
+        GS.VA_BOTTOM = pcbnew.GR_TEXT_V_ALIGN_BOTTOM
+    else:
+        GS.HA_LEFT = pcbnew.GR_TEXT_HJUSTIFY_LEFT
+        GS.HA_RIGHT = pcbnew.GR_TEXT_HJUSTIFY_RIGHT
+        GS.HA_CENTER = pcbnew.GR_TEXT_HJUSTIFY_CENTER
+        GS.VA_TOP = pcbnew.GR_TEXT_VJUSTIFY_TOP
+        GS.VA_CENTER = pcbnew.GR_TEXT_VJUSTIFY_CENTER
+        GS.VA_BOTTOM = pcbnew.GR_TEXT_VJUSTIFY_BOTTOM
 
 
 def get_layers_info_kp():
@@ -615,6 +630,13 @@ def get_layers_info_kp():
     GS.U_MILS = ct2.U_MILS
     GS.U_METERS = ct2.U_METERS
     GS.U_TENTHS = ct2.U_TENTHS
+    # Text justify
+    GS.HA_LEFT = ct2.HA_LEFT
+    GS.HA_RIGHT = ct2.HA_RIGHT
+    GS.HA_CENTER = ct2.HA_CENTER
+    GS.VA_TOP = ct2.VA_TOP
+    GS.VA_CENTER = ct2.VA_CENTER
+    GS.VA_BOTTOM = ct2.VA_BOTTOM
     # Board Origin Type
     bc2 = kipy.proto.board.board_commands_pb2
     GS.BOT_GRID = bc2.BOT_GRID
