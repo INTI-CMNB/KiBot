@@ -42,7 +42,7 @@ class Any_PCB_PrintOptions(VariantOptions):
                 KiCad 5 forces it by default, and you can't control it from config files.
                 Same for KiCad 6 when printing to separated pages """
             self.color_theme = '_builtin_classic'
-            """ Selects the color theme. Onlyu applies to KiCad 6.
+            """ Selects the color theme. Only applies to KiCad 6.
                 To use the KiCad 6 default colors select `_builtin_default`.
                 Usually user colors are stored as `user`, but you can give it another name """
         add_drill_marks(self)
