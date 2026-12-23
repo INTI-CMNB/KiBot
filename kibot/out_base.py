@@ -1149,15 +1149,15 @@ class VariantOptions(BaseOptions):
             if sch:
                 self.old_title = GS.sch.get_title() or ''
             else:
-                tb = GS.board.GetTitleBlock()
-                self.old_title = tb.GetTitle()
+                tb = GS.get_title_block()
+                self.old_title = GS.tb_get_title(tb)
             text = self.expand_filename_pcb(title)
             if text[0] == '+':
                 text = self.old_title+text[1:]
             if sch:
                 self.old_title = GS.sch.set_titles(text) if propagate else GS.sch.set_title(text)
             else:
-                tb.SetTitle(text)
+                GS.tb_set_title(tb, text)
 
     def restore_title(self, sch=False):
         if self.old_title is not None:
@@ -1167,7 +1167,8 @@ class VariantOptions(BaseOptions):
                 else:
                     GS.sch.restore_titles(self.old_title)
             else:
-                GS.board.GetTitleBlock().SetTitle(self.old_title)
+                tb = GS.get_title_block()
+                GS.tb_set_title(tb, self.old_title)
             self.old_title = None
 
     def sch_fields_to_pcb_pn(self, board, comps_hash):

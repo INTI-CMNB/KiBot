@@ -689,6 +689,31 @@ class GS(object):
         return GS.kp.geometry.Box2.from_points(corners)
 
     @staticmethod
+    def get_title_block_pn():
+        return GS.board.GetTitleBlock()
+
+    @staticmethod
+    def get_title_block_kp():
+        return GS.board.get_title_block_info()
+
+    @staticmethod
+    def tb_get_title_pn(tb):
+        return tb.GetTitle()
+
+    @staticmethod
+    def tb_get_title_kp(tb):
+        return tb.title
+
+    @staticmethod
+    def tb_set_title_pn(tb, text):
+        tb.SetTitle(text)
+
+    @staticmethod
+    def tb_set_title_kp(tb, text):
+        tb.title = text
+        # TODO: Isn't this needed GS.board.update_items([tb])?
+
+    @staticmethod
     def unit_name_to_scale_factor(units):
         if units == 'millimeters' or units == 'mm':
             return 1.0/GS.IU_PER_MM
@@ -2398,6 +2423,9 @@ class GS(object):
             GS.get_predefined_track_widths = GS.get_predefined_track_widths_pn
             GS.get_predefined_via_sizes = GS.get_predefined_via_sizes_pn
             GS.update_items = GS.update_items_pn
+            GS.get_title_block = GS.get_title_block_pn
+            GS.tb_get_title = GS.tb_get_title_pn
+            GS.tb_set_title = GS.tb_set_title_pn
         elif GS.kp is not None:
             GS.fp_get_orientation_in_degrees = GS.fp_get_orientation_in_degrees_kp
             GS.get_pad_orientation_in_degrees = GS.get_pad_orientation_in_degrees_kp
@@ -2480,3 +2508,6 @@ class GS(object):
             GS.get_predefined_track_widths = GS.get_predefined_track_widths_kp
             GS.get_predefined_via_sizes = GS.get_predefined_via_sizes_kp
             GS.update_items = GS.update_items_kp
+            GS.get_title_block = GS.get_title_block_kp
+            GS.tb_get_title = GS.tb_get_title_kp
+            GS.tb_set_title = GS.tb_set_title_kp
