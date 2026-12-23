@@ -565,7 +565,7 @@ class GS(object):
 
     @staticmethod
     def fp_get_models_pn(footprint):
-        return footprint.Models()
+        return list(footprint.Models())
 
     @staticmethod
     def fp_get_models_kp(footprint):
