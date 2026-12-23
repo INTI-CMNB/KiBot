@@ -40,7 +40,6 @@ import io
 import re
 import os
 import importlib
-from pcbnew import B_Cu, B_Mask, F_Cu, F_Mask, FromMM, IsCopperLayer, LSET, PLOT_CONTROLLER, PLOT_FORMAT_SVG, VECTOR2I
 from shutil import rmtree, copy2
 from subprocess import CalledProcessError
 import sys
@@ -637,7 +636,7 @@ class PCB_PrintOptions(VariantOptions):
         po.SetNegative(False)
         po.SetDrillMarksType(0)
         pc.SetLayer(self.cleared_layer)
-        pc.OpenPlotfile('frame', PLOT_FORMAT_SVG, p.sheet)
+        pc.OpenPlotfile('frame', GS.pn.PLOT_FORMAT_SVG, p.sheet)
         pc.PlotLayer()
         pc.ClosePlot()
         self.restore_layer()
@@ -690,7 +689,7 @@ class PCB_PrintOptions(VariantOptions):
             raise KiPlotConfigurationError('Error reading `{}` ({})'.format(self.layout, error))
         tb_vars = self.fill_kicad_vars(page, pages, p)
         ws.draw(GS.board, self.cleared_layer, page, self.pcb.paper_w, self.pcb.paper_h, tb_vars)
-        pc.OpenPlotfile('frame', PLOT_FORMAT_SVG, p.sheet)
+        pc.OpenPlotfile('frame', GS.pn.PLOT_FORMAT_SVG, p.sheet)
         pc.PlotLayer()
         pc.ClosePlot()
         ws.undraw(GS.board)
@@ -819,7 +818,7 @@ class PCB_PrintOptions(VariantOptions):
         # Plot the layer
         # pc.SetLayer(id) already selected
         suffix = la.suffix+'_pads'
-        pc.OpenPlotfile(suffix, PLOT_FORMAT_SVG, p.sheet)
+        pc.OpenPlotfile(suffix, GS.pn.PLOT_FORMAT_SVG, p.sheet)
         pc.PlotLayer()
         pc.ClosePlot()
         # Restore everything
@@ -857,7 +856,7 @@ class PCB_PrintOptions(VariantOptions):
                 if GS.layers_contains(layers, id):
                     if GS.ki9:
                         old_size = pad.GetSize()
-                        pad.SetSize(VECTOR2I(0, 0))
+                        pad.SetSize(GS.pn.VECTOR2I(0, 0))
                         removed.append((pad, old_size))
                     else:
                         layers.removeLayer(id)
@@ -888,8 +887,8 @@ class PCB_PrintOptions(VariantOptions):
                         vias.append((e, d, w, top, bottom))
                         GS.set_via_width(e, d)
                         e.SetDrill(1)
-                        e.SetTopLayer(F_Cu)
-                        e.SetBottomLayer(B_Cu)
+                        e.SetTopLayer(GS.F_Cu)
+                        e.SetBottomLayer(GS.B_Cu)
                 else:
                     top = e.TopLayer()
                     bottom = e.BottomLayer()
@@ -903,7 +902,7 @@ class PCB_PrintOptions(VariantOptions):
                     moved.append(e)
         # Plot the layer
         suffix = la.suffix+'_vias_'+str(via_t)
-        pc.OpenPlotfile(suffix, PLOT_FORMAT_SVG, p.sheet)
+        pc.OpenPlotfile(suffix, GS.pn.PLOT_FORMAT_SVG, p.sheet)
         pc.PlotLayer()
         pc.ClosePlot()
         # Restore everything
@@ -1187,7 +1186,7 @@ class PCB_PrintOptions(VariantOptions):
     def plot_extra_cu(self, id, la, pc, p, filelist):
         """ Plot pads and vias to make them different """
         re_filled_zones = False
-        if IsCopperLayer(id):
+        if GS.layer_is_copper(id):
             # Here we force the same bounding box
             # Problem: we will remove items, so the bbox can be affected
             # Solution: we add a couple of points at the edges of the bbox
@@ -1259,12 +1258,12 @@ class PCB_PrintOptions(VariantOptions):
 
     def plot_realistic_solder_mask(self, id, temp_dir, out_file, color, mirror, scale):
         """ Plot the solder mask closer to reality, not the apertures """
-        if not self.realistic_solder_mask or (id != F_Mask and id != B_Mask):
+        if not self.realistic_solder_mask or (id != GS.F_Mask and id != GS.B_Mask):
             return
         logger.debug('- Plotting realistic solder mask using PcbDraw')
         pcbdraw_file = os.path.join(temp_dir, out_file.replace('.svg', '-pcbdraw.svg'))
         # Create an SVG using PcbDraw engine to generate the solder mask
-        svg = svgutils.fromstring(self.pcbdraw_by_module(pcbdraw_file, id == B_Mask))
+        svg = svgutils.fromstring(self.pcbdraw_by_module(pcbdraw_file, id == GS.B_Mask))
         # Load the plot file from KiCad to get the real coordinates system
         out_file = os.path.join(temp_dir, out_file)
         with open(out_file, 'rt') as f:
@@ -1336,8 +1335,8 @@ class PCB_PrintOptions(VariantOptions):
         bbox = GS.board.GetBoundingBox()
         # KiCad 7 workaround, doing GS.board.GetBoundingBox().GetSize() fails
         sz = bbox.GetSize()
-        scale_x = FromMM(self.pcb.paper_w-self.autoscale_margin_x*2)/sz.x if sz.x else 1
-        scale_y = FromMM(self.pcb.paper_h-self.autoscale_margin_y*2)/sz.y if sz.y else 1
+        scale_x = GS.from_mm(self.pcb.paper_w-self.autoscale_margin_x*2)/sz.x if sz.x else 1
+        scale_y = GS.from_mm(self.pcb.paper_h-self.autoscale_margin_y*2)/sz.y if sz.y else 1
         scale = min(scale_x, scale_y)
         po.SetScale(scale)
         logger.debug('- Autoscale: {}'.format(scale))
@@ -1461,7 +1460,7 @@ class PCB_PrintOptions(VariantOptions):
                             g.SetHorizJustify(-g.GetHorizJustify())
 
     def init_plot_controller(self):
-        pc = PLOT_CONTROLLER(GS.board)
+        pc = GS.pn.PLOT_CONTROLLER(GS.board)
         po = pc.GetPlotOptions()
         # Set General Options:
         GS.SetExcludeEdgeLayer(po, True)   # We plot it separately
@@ -1476,7 +1475,7 @@ class PCB_PrintOptions(VariantOptions):
         if not self.individual_page_scaling:
             logger.debug("Global page scaling enabled")
             # Make all the layers in all the pages visible
-            vis_layers = LSET()
+            vis_layers = GS.pn.LSET()
             for p in self._pages:
                 for la in p._layers:
                     if la.use_for_center ^ self.invert_use_for_center:
@@ -1595,7 +1594,7 @@ class PCB_PrintOptions(VariantOptions):
             # Make visible only the layers we need
             # This is very important when scaling, otherwise the results are controlled by the .kicad_prl (See #407)
             if self.individual_page_scaling:
-                vis_layers = LSET()
+                vis_layers = GS.pn.LSET()
                 for la in p._layers:
                     if la.use_for_center ^ self.invert_use_for_center:
                         vis_layers.addLayer(la._id)
@@ -1622,7 +1621,7 @@ class PCB_PrintOptions(VariantOptions):
             if not GS.ki9:
                 po.SetPlotViaOnMaskLayer(not p.tent_vias)
             if GS.ki5:
-                po.SetLineWidth(FromMM(p.line_width))
+                po.SetLineWidth(GS.from_mm(p.line_width))
                 po.SetPlotPadsOnSilkLayer(not p.exclude_pads_from_silkscreen)
             else:
                 po.SetSketchPadLineWidth(p._sketch_pad_line_width)
@@ -1646,13 +1645,13 @@ class PCB_PrintOptions(VariantOptions):
                 if GS.ki6:
                     po.SetSketchPadsOnFabLayers(la.sketch_pads_on_fab_layers)
                 # Avoid holes on non-copper layers
-                po.SetDrillMarksType(self._drill_marks if IsCopperLayer(id) else 0)
+                po.SetDrillMarksType(self._drill_marks if GS.layer_is_copper(id) else 0)
                 pc.SetLayer(id)
                 if id in user_layer_ids:
                     self.mirror_text(p, id)
                 # Apply a filter to this layer
                 self.exclude_components_from_layer(la)
-                pc.OpenPlotfile(la.suffix+str(pos), PLOT_FORMAT_SVG, p.sheet)
+                pc.OpenPlotfile(la.suffix+str(pos), GS.pn.PLOT_FORMAT_SVG, p.sheet)
                 pc.PlotLayer()
                 if id in user_layer_ids:
                     self.mirror_text(p, id)

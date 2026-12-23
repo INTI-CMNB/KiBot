@@ -346,11 +346,8 @@ class Layer(Optionable):
                 raise KiPlotConfigurationError("Unknown layer name: `{}`".format(self.layer))
         return self._id
 
-    def is_copper_pn(self):
-        return self._id >= GS.F_Cu and self._id <= GS.B_Cu
-
-    def is_copper_kp(self):
-        return GS.kp.util.board_layer.is_copper_layer(self._id)
+    def is_copper(self):
+        return GS.layer_is_copper(self._id)
 
     def is_top(self):
         return self._id == GS.F_Cu
@@ -390,7 +387,6 @@ if GS.pn is not None:
     Layer._get_inners = Layer._get_inners_pn
     Layer._get_outers = Layer._get_outers_pn
     Layer._set_plot_layers = Layer._set_plot_layers_pn
-    Layer.is_copper = Layer.is_copper_pn
     if GS.ki9:
         Layer._get_technical = Layer._get_technical_pn_k9
         Layer._get_user = Layer._get_user_pn_k9
@@ -409,7 +405,6 @@ else:
     Layer._get_technical = Layer._get_technical_kp
     Layer._get_user = Layer._get_user_kp
     Layer._set_plot_layers = Layer._set_plot_layers_kp
-    Layer.is_copper = Layer.is_copper_kp
     Layer.id2def_name = Layer.id2def_name_kp
 
 GS.layer_name2id = Layer.name2id

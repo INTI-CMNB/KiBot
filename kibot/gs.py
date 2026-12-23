@@ -1832,6 +1832,14 @@ class GS(object):
         return GS.kp.util.board_layer.is_copper_layer(id) and id != GS.F_Cu and id != GS.B_Cu
 
     @staticmethod
+    def layer_is_copper_pn(id):
+        return GS.pn.IsCopperLayer(id)
+
+    @staticmethod
+    def layer_is_copper_kp(id):
+        return GS.kp.util.board_layer.is_copper_layer(id)
+
+    @staticmethod
     def inner_layer_index_k5(id):
         return id
 
@@ -2355,6 +2363,7 @@ class GS(object):
                 GS.inner_layer_index = GS.inner_layer_index_k5
                 GS.get_via_width = GS.get_via_width_k5
             GS.is_layer_enabled = GS.is_layer_enabled_k5
+            GS.layer_is_copper = GS.layer_is_copper_pn
             GS.get_modules = GS.get_modules_k6
             GS.get_modules_board = GS.get_modules_board_k6
             GS.get_tracks = GS.get_tracks_pn
@@ -2432,6 +2441,7 @@ class GS(object):
             GS.fp_get_orientation_in_degrees = GS.fp_get_orientation_in_degrees_kp
             GS.get_pad_orientation_in_degrees = GS.get_pad_orientation_in_degrees_kp
             GS.layer_is_inner = GS.layer_is_inner_kp
+            GS.layer_is_copper = GS.layer_is_copper_kp
             GS.ordinal_to_copper_layer = GS.ordinal_to_copper_layer_kp
             GS.copper_layer_to_ordinal = GS.copper_layer_to_ordinal_kp
             GS.is_layer_enabled = GS.is_layer_enabled_kp
