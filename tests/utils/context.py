@@ -629,7 +629,7 @@ class TestContext(object):
         s = re.sub(r'^\s+Output may be incorrect.*', '', s, count=0, flags=re.M)
         s = re.sub(r'\s\(.*\)', '', s, count=0, flags=re.M)
         s = s.strip()
-        ae = int(s)
+        ae = float(s)
         logging.debug('AE=%d' % ae)
         if png_ref:
             os.remove(png_ref)
