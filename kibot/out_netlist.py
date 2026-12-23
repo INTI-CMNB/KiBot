@@ -81,12 +81,12 @@ class NetlistOptions(VariantOptions):
             return
         if self.format in NEEDS_K8:
             if not GS.ki8:
-                GS.exit_with_error("`{self.format}` netlist needs KiCad 8+", MISSING_TOOL)
+                GS.exit_with_error(f"`{self.format}` netlist needs KiCad 8+", MISSING_TOOL)
             self.run_cli(name, self.format)
             return
         if self.format in NEEDS_K9:
-            if not GS.ki8:
-                GS.exit_with_error("`{self.format}` netlist needs KiCad 9+", MISSING_TOOL)
+            if not GS.ki9:
+                GS.exit_with_error(f"`{self.format}` netlist needs KiCad 9+", MISSING_TOOL)
             self.run_cli(name, self.format)
             return
         command = self.ensure_tool('KiAuto')
