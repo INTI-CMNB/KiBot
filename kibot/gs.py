@@ -575,6 +575,8 @@ class GS(object):
     def fp_set_models_pn(footprint, new_models):
         """ Sets the list of 3D models for the footprint """
         cur_models = footprint.Models()
+        while not cur_models.empty():
+            cur_models.pop()
         for model in reversed(new_models):
             cur_models.append(model)
 
