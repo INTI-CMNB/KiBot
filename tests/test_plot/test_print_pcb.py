@@ -93,7 +93,8 @@ def test_print_variant_1(test_dir):
     ctx.run()
     # Check all outputs are there
     fname = prj+'-F_Fab.pdf'
-    ctx.search_err(r'KiCad project file not found', True)
+    if not context.ki11():
+        ctx.search_err(r'KiCad project file not found', True)
     ctx.expect_out_file(fname)
     ctx.compare_pdf(fname, height='100%')
     ctx.clean_up(keep_project=True)

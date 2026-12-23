@@ -117,6 +117,10 @@ else:
 logging.debug('Detected KiCad v{}.{}.{} ({})'.format(kicad_major, kicad_minor, kicad_patch, kicad_version))
 
 
+def ki11():
+    return kicad_version >= KICAD_VERSION_11_0_0
+
+
 def ki10():
     return kicad_version >= KICAD_VERSION_10_0_0
 

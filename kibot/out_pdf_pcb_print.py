@@ -38,7 +38,9 @@ class PDF_PCB_Print(BaseOutput):  # noqa: F821
         Exports the PCB to the most common exchange format. Suitable for printing.
         This is the main format to document your PCB.
         This output is what you get from the 'File/Print' menu in pcbnew.
-        The `pcb_print` is usually a better alternative. """
+        The `pcb_print` is usually a better alternative.
+        Note that for KiCad 11 and newer we use the `kicad-cli` tool, which usually generates a slightly different output than
+        the GUI. It has better auto scaling, but drill holes has different colors. """
     __doc__ += FONT_HELP_TEXT
 
     def __init__(self):
