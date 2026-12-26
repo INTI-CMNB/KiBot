@@ -14,8 +14,11 @@ import logging
 import os
 import pytest
 import re
+from types import SimpleNamespace
 from . import context
 from utils.lzstring import LZString
+from kibot.mcpyrate import activate  # noqa: F401
+from kibot import out_ibom
 from kibot.misc import (BOM_ERROR)
 
 BOM_DIR = 'BoM'
@@ -88,6 +91,39 @@ def test_ibom_all_ops(test_dir):
                                     r'"layer_view": "B"',
                                     r'"fields": \["Value", "Footprint", "EF"\]'])
     ctx.clean_up()
+
+
+@pytest.mark.parametrize('variant_type,version,expected_variant', [
+    ('kicad', (2, 13, 0), 'native'),
+    ('kicad', (2, 11, 0), 'native'),
+    ('kicad', (2, 10, 0), None),
+    ('kibom', (2, 13, 0), None),
+])
+def test_ibom_forwards_native_variant(monkeypatch, tmp_path, variant_type, version, expected_variant):
+    options = out_ibom.IBoMOptions()
+    options.output = ''
+    options.variant = SimpleNamespace(name='native', type=variant_type)
+    options._extra_data_file_guess = False
+    commands = []
+
+    monkeypatch.setattr(out_ibom.VariantOptions, 'run', lambda self, name: None)
+    monkeypatch.setattr(options, 'ensure_tool_get_ver', lambda name: ('ibom', version))
+    monkeypatch.setattr(options, 'will_filter_pcb_components', lambda: False)
+    monkeypatch.setattr(options, 'get_not_fitted_refs', lambda parent=True, is_bom=False: [])
+    monkeypatch.setenv('INTERACTIVE_HTML_BOM_NO_DISPLAY', '')
+    monkeypatch.setattr(out_ibom.GS, 'ki10', True)
+    monkeypatch.setattr(out_ibom, 'which', lambda tool: tool)
+    monkeypatch.setattr(out_ibom, 'check_output', lambda cmd, stderr: commands.append(cmd) or b'')
+
+    options.run(str(tmp_path))
+
+    assert len(commands) == 1
+    command = commands[0]
+    if expected_variant:
+        index = command.index('--kicad-variant')
+        assert command[index + 1] == expected_variant
+    else:
+        assert '--kicad-variant' not in command
 
 
 @pytest.mark.slow
