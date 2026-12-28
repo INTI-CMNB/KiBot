@@ -230,6 +230,9 @@ class IBoMOptions(VariantOptions):
         if not which(tool) and not os.access(tool, os.X_OK):
             # Plugin could be installed without execute flags
             cmd.insert(0, 'python3')
+        kicad_variant = self.kicad_variant_name()
+        if kicad_variant and version >= (2, 11, 0):
+            cmd.extend(['--kicad-variant', kicad_variant])
         # Apply variants/filters
         to_remove = ','.join(self.get_not_fitted_refs(parent=True, is_bom=True))
         if self.blacklist and to_remove:

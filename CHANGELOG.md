@@ -69,6 +69,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `single_file`: to plot all layers to a single file (KiCad 11)
   - `mirror`: alias for `mirror_plot`
   - `negative`: alias for `negative_plot`
+- iBoM:
+  - Show native KiCad 10+ variants in the BOM header with InteractiveHtmlBom 2.13.0 or newer.
 - KiCad 11:
   - Global:
     - `kicad_cross_mechanism`: selects cross/hide/sketch when using KiCad's
